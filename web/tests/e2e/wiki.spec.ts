@@ -1,0 +1,102 @@
+import { test, expect, picture } from './fixture'
+import { randomBytes } from 'node:crypto'
+test('文档整理为 Wiki，关系图和私有批注与来源同步', async ({ page }) => {
+  const suffix = randomBytes(4).toString('hex'),
+    a = '投放复盘 ' + suffix,
+    b = '财务口径 ' + suffix
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/knowledge')
+  const dlg = page.getByRole('dialog')
+  for (const [title, body] of [
+    [a, '[[渠道预算]]依赖[[财务口径]]。ROI 口径为收入除以成本。禁止跨月调整数据。'],
+    [b, '[[财务口径]]包含[[回款周期]]。审批后入账，月末复核。回款周期为 30 天。'],
+  ]) {
+    await button('新建文档').click()
+    await dlg.getByLabel('标题', { exact: true }).fill(title)
+    await dlg.locator('textarea').fill(body)
+    await button('保存文档').click()
+    await expect(dlg).toHaveCount(0)
+  }
+  await button('知识 Wiki').click()
+  await button('新建 Wiki').click()
+  await dlg.getByLabel('知识集合名称').fill('运营手册 ' + suffix)
+  await dlg.getByLabel('整理主题').fill('回款')
+  for (const name of [a, b])
+    await dlg.locator('.choices label').filter({ hasText: name }).getByRole('checkbox').check()
+  await button('生成页面').click()
+  await expect(page.locator('.excerpt')).toHaveCount(2)
+  await button('编辑批注').click()
+  await page.getByLabel('批注内容').fill('核对 [[财务口径]] 和 [[待补流程]] [2]')
+  await button('保存批注').click()
+  await expect(page.locator('.broken')).toContainText('待补流程')
+  await page.reload()
+  await expect(page.locator('.broken')).toContainText('待补流程')
+  await button('关系图').click()
+  await button('打开条目 财务口径').click()
+  await expect(page.locator('.wiki-grid article h2')).toHaveText('财务口径')
+  await expect(page.locator('.relation').filter({ hasText: '包含' })).toHaveCount(1)
+  await picture(page, 'wiki')
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), {
+        timeout: 2500,
+        message: '宽度 ' + width,
+      })
+      .toBeLessThanOrEqual(1)
+  }
+  await button('页面').click()
+  await page.locator('.excerpt button').first().click()
+  await expect(dlg).toContainText('财务口径')
+  await page.keyboard.press('Escape')
+  await expect(dlg).toHaveCount(0)
+  await button('知识库授权').click()
+  await dlg.getByLabel('授权对象').selectOption({ index: 1 })
+  await button('添加对象').click()
+  await expect(dlg.getByLabel('概览 · 新增与修改')).toBeDisabled()
+  await dlg.getByLabel('概览 · 阅读').check()
+  await dlg.getByLabel('概览 · 新增与修改').check()
+  await button('保存授权').click()
+  await page.locator('.el-message-box').getByRole('button', { name: '保存授权' }).click()
+  await expect(dlg).toHaveCount(0)
+  await button('共建知识库').click()
+  await button('新增共建页').click()
+  await dlg.getByLabel('共建标题').fill('回款口径 ' + suffix)
+  await dlg.getByLabel('页面正文').fill('每月底复核回款。')
+  await button('保存共建页').click()
+  await expect(dlg).toContainText('每月底复核回款。')
+  await expect(dlg).not.toContainText('待补流程')
+  await dlg.getByRole('button', { name: '关闭', exact: true }).last().click()
+  await expect(dlg).toHaveCount(0)
+  await button('知识加工').click()
+  await button('加工配置').click()
+  await dlg.getByLabel('页面类型').fill('财务要点')
+  await button('新增实体').click()
+  await dlg.getByLabel('实体类型').fill('财务指标')
+  await dlg.getByLabel('标准名称').fill('投资回报率')
+  await dlg.getByLabel('实体别名').fill('ROI')
+  await button('保存加工配置').click()
+  await button('运行流水线').click()
+  await expect(dlg.locator('.job').first()).toContainText('处理完成', { timeout: 16000 })
+  await button('实体与概览').click()
+  await expect(dlg).toContainText('投资回报率')
+  await button('页面维护').click()
+  await expect(dlg).toContainText('财务要点')
+  await dlg.locator('article').filter({ hasText: '财务要点' }).getByText('编辑或改名').click()
+  await dlg.getByLabel('页面正文').fill('人工备注，检查公式。')
+  await button('保存并修链').click()
+  await expect(dlg).toContainText('人工备注，检查公式。')
+  await button('任务与研究').click()
+  await dlg.getByLabel('研究问题').fill('回款周期')
+  await button('开始研究').click()
+  await expect(dlg.locator('.evidence').first()).toBeVisible({ timeout: 16000 })
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await dlg.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1)
+  }
+  await dlg.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(dlg).toHaveCount(0)
+  await button('删除 Wiki').click()
+  await page.locator('.el-message-box').getByRole('button', { name: '删除 Wiki' }).click()
+  await expect(page.getByRole('option', { name: '运营手册 ' + suffix, exact: true })).toHaveCount(0)
+})

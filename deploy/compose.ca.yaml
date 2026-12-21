@@ -1,0 +1,8 @@
+# Copy to compose.override.yaml next to compose.yaml when using your own CA.
+# This file contains only public CA certificates. Never include a private key.
+services:
+  app:
+    environment:
+      SSL_CERT_FILE: /etc/zhiheng/corp-ca.pem
+    volumes:
+      - ./secrets/corp-ca.pem:/etc/zhiheng/corp-ca.pem:ro

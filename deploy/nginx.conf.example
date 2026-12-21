@@ -1,0 +1,29 @@
+# Inside the host Nginx http {} section. Replace all corp.example names and paths.
+# Do not log query strings (especially OIDC codes), cookies, bodies or authorization headers.
+log_format zhiheng '$remote_addr $time_iso8601 "$request_method $uri" $status $request_time $upstream_http_x_request_id';
+limit_req_zone $binary_remote_addr zone=zhiheng_login:10m rate=12r/m;
+server {
+    listen 443 ssl;
+    server_name bi.corp.example;
+    ssl_certificate     /etc/nginx/ssl/site-chain.pem;
+    ssl_certificate_key /etc/nginx/ssl/site-key.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    access_log /var/log/nginx/zhiheng.log zhiheng;
+    client_max_body_size 36m;
+    proxy_read_timeout 100s;
+    proxy_send_timeout 100s;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    location = /api/login {
+        limit_req zone=zhiheng_login burst=8 nodelay;
+        proxy_pass http://127.0.0.1:8710;
+    }
+    location = /api/sso/callback {
+        access_log off;
+        proxy_pass http://127.0.0.1:8710;
+    }
+    location / {
+        proxy_pass http://127.0.0.1:8710;
+    }
+}

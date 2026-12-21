@@ -1,0 +1,1 @@
+Run make ui to embed the Vue app.

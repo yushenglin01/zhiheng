@@ -1,0 +1,11 @@
+services:
+  app:
+    image: zhiheng-platform:1.4.0-local
+    build:
+      context: .
+      dockerfile: deploy/App.Dockerfile
+  rill:
+    image: zhiheng-runtime:0.93.7-local
+    build:
+      context: .
+      dockerfile: deploy/Rill.Dockerfile

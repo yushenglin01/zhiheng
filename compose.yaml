@@ -1,0 +1,105 @@
+name: ${COMPOSE_PROJECT_NAME:-zhiheng}
+services:
+  db:
+    image: ${ZH_PG_IMAGE:-postgres:18-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bootstrap
+      POSTGRES_DB: zhiheng
+      POSTGRES_PASSWORD: ${ZH_DB_ROOT_PASSWORD:?run scripts/init.sh}
+      ZH_DB_PASSWORD: ${ZH_DB_PASSWORD:?missing DB password}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --encoding=UTF8"
+      TZ: Asia/Shanghai
+    volumes:
+      - dbdata:/var/lib/postgresql
+      - ./deploy/init.sql:/docker-entrypoint-initdb.d/10-app.sql:ro
+    networks: [back]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U bootstrap -d zhiheng -h 127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+    logging: &log
+      driver: json-file
+      options:
+        max-file: "4"
+        max-size: "15m"
+  app:
+    image: ${ZH_APP_IMAGE:-zhiheng-platform:1.0.0}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      ZH_PRIVATE_ADDR: ${ZH_BACK_PREFIX:-172.29.237}.10:8081
+      ZH_MODE: ${ZH_MODE:-production}
+      ZH_PUBLIC_URL: ${ZH_PUBLIC_URL:-http://127.0.0.1:8710}
+      ZH_DB_PASSWORD: ${ZH_DB_PASSWORD:?missing DB password}
+      ZH_ADMIN_PASSWORD: ${ZH_ADMIN_PASSWORD:?missing bootstrap password}
+      ZH_SECRET: ${ZH_SECRET:?missing master key}
+      ZH_SERVICES_FILE: /etc/zhiheng/services.json
+      GOMEMLIMIT: 768MiB
+    ports:
+      - "${ZH_BIND:-127.0.0.1}:${ZH_PORT:-8710}:8080"
+    volumes:
+      - projects:/projects
+      - ./secrets/services.json:/etc/zhiheng/services.json:ro
+    networks:
+      front: {}
+      back:
+        ipv4_address: ${ZH_BACK_PREFIX:-172.29.237}.10
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    healthcheck:
+      test: ["CMD","/platform","health"]
+      interval: 5s
+      timeout: 5s
+      start_period: 8s
+      retries: 12
+    logging: *log
+  rill:
+    image: ${ZH_RILL_IMAGE:-zhiheng-runtime:0.93.7}
+    restart: unless-stopped
+    init: true
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      app: {condition: service_healthy}
+    environment:
+      HOME: /tmp
+      TMPDIR: /tmp
+      RILL_RUNTIME_AUTH_ENABLE: "true"
+      RILL_RUNTIME_AUTH_ISSUER_URL: http://app:8081
+      RILL_RUNTIME_AUTH_AUDIENCE_URL: http://rill:8080
+      RILL_RUNTIME_ALLOW_HOST_ACCESS: "false"
+      RILL_RUNTIME_ALLOWED_CID_RS: ${ZH_BACK_PREFIX:-172.29.237}.10/32
+      RILL_RUNTIME_HTTP_PORT: 8080
+      RILL_RUNTIME_GRPC_PORT: 8080
+      RILL_RUNTIME_METASTORE_BACKUPS_ENABLE: "false"
+      RILL_RUNTIME_ACTIVITY_SINK_TYPE: noop
+      RILL_RUNTIME_LOG_LEVEL: error
+      RILL_RUNTIME_DEBUG_PORT: 0
+      RILL_RUNTIME_DATA_DIR: /tmp/data
+      RILL_RUNTIME_QUERY_CACHE_SIZE_BYTES: 67108864
+      GOMEMLIMIT: 1GiB
+    tmpfs:
+      - "/tmp:mode=1777,size=2048m,exec"
+    networks: [back]
+    volumes:
+      - projects:/projects:ro
+    logging: *log
+volumes:
+  dbdata: {}
+  projects: {}
+networks:
+  front: {}
+  back:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${ZH_BACK_PREFIX:-172.29.237}.0/24

@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.png binary
+# The server authenticates the exact bytes of every applied migration.
+internal/store/migrations/*.sql -text

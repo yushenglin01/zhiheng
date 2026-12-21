@@ -1,0 +1,102 @@
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #101422;
+  --white: #181e30;
+  --faint: #20283c;
+  --ink: #edf1fc;
+  --muted: #a9b5d0;
+  --line: #313b54;
+  --brand: #a9b0ff;
+  --active: #c9ceff;
+  --accent-solid: #555bd9;
+  --accent-pressed: #4349be;
+  --tint: #2a3157;
+  --mint: #42dabc;
+  --dark: #e5ebfd;
+  --blue: #8bb3ff;
+  --coral: #ffa580;
+  --red: #ff96ac;
+  --shadow: 0 2px 7px #070b1a3b, 0 1px 1px #0002;
+  --popover-shadow: 0 15px 40px #05071480, 0 3px 12px #05091b44;
+  --el-color-primary: var(--accent-solid);
+  --el-color-primary-dark-2: var(--accent-pressed);
+  --el-color-primary-light-3: #686fde;
+  --el-color-primary-light-9: var(--tint);
+  --el-bg-color: var(--white);
+  --el-bg-color-overlay: var(--white);
+  --el-border-color: var(--line);
+  --el-border-color-light: var(--line);
+  --el-text-color-regular: var(--ink);
+  --el-text-color-primary: var(--ink);
+  --el-text-color-secondary: var(--muted);
+  --el-mask-color: #05091cb0;
+  --surface: #181e30;
+  --wash: #20283c;
+  --soft: #232c42;
+  --lavender: #252d50;
+  --stroke: #384361;
+  --focus: #6977ce;
+  --quiet-ink: #abb7cf;
+  --body-ink: #d9e1f3;
+  --purple-ink: #c6afff;
+  --violet-ink: #b2baff;
+  --blue-ink: #98c6ff;
+  --green-ink: #69dec7;
+  --amber-ink: #ffc179;
+  --red-ink: #ff9ba9;
+  --green-wash: #163a38;
+  --red-wash: #432838;
+  --amber-wash: #412f25;
+  --blue-wash: #1e3351;
+  --purple-wash: #34294c;
+  --dim: #02061999;
+}
+:root[data-theme='dark'] .primary {
+  border-color: var(--accent-solid);
+}
+:root[data-theme='dark'] .primary:hover:not(:disabled) {
+  border-color: var(--accent-pressed);
+}
+:root[data-theme='dark'] dialog::backdrop {
+  background: var(--dim);
+}
+:root[data-theme='dark'] .el-message {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  border-color: var(--line);
+}
+:root[data-theme='dark'] .el-message__content {
+  color: var(--ink);
+}
+:root[data-theme='dark'] option {
+  background: var(--surface);
+  color: var(--ink);
+}
+:root[data-theme='dark'] input::placeholder,
+:root[data-theme='dark'] textarea::placeholder {
+  color: #98a5c1;
+}
+:root[data-theme='dark'] input[type='checkbox'],
+:root[data-theme='dark'] input[type='radio'] {
+  accent-color: var(--accent-solid);
+}
+.account-pop.panel {
+  max-height: calc(100dvh - 84px);
+  overflow: auto;
+  width: min(300px, calc(100vw - 26px));
+}
+@media print {
+  :root[data-theme='dark'] {
+    color-scheme: light;
+    --bg: #fff;
+    --ink: #191f36;
+    --muted: #69738a;
+    --white: #fff;
+    --surface: #fff;
+    --line: #e5e8f1;
+    --faint: #f7f8fc;
+    --brand: #4c50db;
+    --body-ink: #191f36;
+    --quiet-ink: #555f73;
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "postgresTargets": {
+    "reporting": {"host": "pg.corp.example", "port": 5432, "database": "warehouse"}
+  },
+  "sources": {
+    "sales": {
+      "name": "业务报表专用只读视图",
+      "dsn": "postgres://zhiheng_reader:REPLACE_URL_ENCODED_PASSWORD@pg.corp.example:5432/warehouse?sslmode=verify-full&sslrootcert=/etc/zhiheng/corp-ca.pem"
+    }
+  },
+  "model": {
+    "knowledgeAnswers": false,
+    "endpoint": "https://model.corp.example/v1",
+    "key": "REPLACE_MODEL_KEY",
+    "name": "REPLACE_MODEL_ID"
+  },
+  "models": {
+    "office": {
+      "endpoint": "https://model.corp.example/v1",
+      "key": "REPLACE_OFFICE_KEY",
+      "name": "REPLACE_OFFICE_MODEL",
+      "dailyRequests": 0,
+      "dailyOutputTokens": 0,
+      "stream": false,
+      "knowledgeAnswers": false
+    }
+  },
+  "mcp": {
+    "tickets": {
+      "endpoint": "https://tickets.corp.example/mcp",
+      "key": "REPLACE_READ_ONLY_KEY",
+      "tools": {
+        "ticket_status": {"input": "query", "login": "actor", "department": "department", "readOnly": true}
+      }
+    }
+  },
+  "knowledge": {
+    "endpoint": "https://knowledge.corp.example",
+    "scopes": {
+      "华东运营/member": {
+        "key": "REPLACE_LIMITED_KEY",
+        "bases": ["REPLACE_KNOWLEDGE_BASE_ID"]
+      }
+    }
+  },
+  "oidc": {
+    "issuer": "https://sso.corp.example/realms/intranet",
+    "clientId": "zhiheng",
+    "clientSecret": "REPLACE_OIDC_SECRET",
+    "authorizationUrl": "https://sso.corp.example/realms/intranet/protocol/openid-connect/auth",
+    "tokenUrl": "https://sso.corp.example/realms/intranet/protocol/openid-connect/token",
+    "jwksUrl": "https://sso.corp.example/realms/intranet/protocol/openid-connect/certs"
+  }
+}
