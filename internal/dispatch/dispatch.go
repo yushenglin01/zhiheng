@@ -21,7 +21,7 @@ func Signature(secret []byte, id, stamp string, body []byte) string {
 	return "v1," + base64.StdEncoding.EncodeToString(h.Sum(nil))
 }
 
-var client = netpolicy.Client(8 * time.Second)
+var client = netpolicy.ServiceClient(8 * time.Second)
 
 // The receiver is never trusted to return displayable text or a new address.
 func Send(ctx context.Context, endpoint string, secret []byte, id string, body []byte) int {

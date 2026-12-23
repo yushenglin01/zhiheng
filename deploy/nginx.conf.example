@@ -5,6 +5,7 @@ limit_req_zone $binary_remote_addr zone=zhiheng_login:10m rate=12r/m;
 server {
     listen 443 ssl;
     server_name bi.corp.example;
+    if ($host != bi.corp.example) { return 421; }
     ssl_certificate     /etc/nginx/ssl/site-chain.pem;
     ssl_certificate_key /etc/nginx/ssl/site-key.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
@@ -15,11 +16,15 @@ server {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto https;
     proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header Forwarded "";
+    proxy_buffering off;
+    location ^~ /api/tool-worker/ { return 404; }
     location = /api/login {
         limit_req zone=zhiheng_login burst=8 nodelay;
         proxy_pass http://127.0.0.1:8710;
     }
-    location = /api/sso/callback {
+    location ^~ /api/sso/callback {
         access_log off;
         proxy_pass http://127.0.0.1:8710;
     }

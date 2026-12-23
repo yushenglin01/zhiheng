@@ -78,6 +78,11 @@ func connectPG(ctx context.Context, alias config.Connection) (*pgx.Conn, error) 
 		return nil, core.Bad("只读连接配置无效")
 	}
 	cfg.DialFunc = netpolicy.DialContext
+	// Permit public connections only with host verification and no fallback
+	// to another host or an unencrypted connection.
+	if cfg.TLSConfig != nil && !cfg.TLSConfig.InsecureSkipVerify && cfg.TLSConfig.ServerName != "" && len(cfg.Fallbacks) == 0 {
+		cfg.DialFunc = netpolicy.DialServiceTLS
+	}
 	cfg.ConnectTimeout = 6 * time.Second
 	cfg.RuntimeParams["default_transaction_read_only"] = "on"
 	cfg.RuntimeParams["statement_timeout"] = "20000"
@@ -85,7 +90,7 @@ func connectPG(ctx context.Context, alias config.Connection) (*pgx.Conn, error) 
 	cfg.RuntimeParams["datestyle"] = "ISO, YMD"
 	conn, e := pgx.ConnectConfig(ctx, cfg)
 	if e != nil {
-		return nil, core.Bad("连接失败，请检查内网地址、TLS 证书、凭据和连接白名单")
+		return nil, core.Bad("连接失败，请检查网络模式、地址、TLS 证书、凭据和连接白名单")
 	}
 	// Least-privilege checks complement, but cannot replace, object GRANTs.
 	var safe bool

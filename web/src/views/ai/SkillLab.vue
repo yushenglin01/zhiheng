@@ -389,14 +389,14 @@ function decide(accept: boolean) {
               </select>
               <label class="row">
                 <input type="checkbox" v-model="model" @change="consent = false" />
-                {{ ui('交给原会话的内网模型提炼') }}
+                {{ ui('交给原会话的模型提炼') }}
               </label>
               <label class="row">
                 <input type="checkbox" v-model="consent" />
                 {{
                   ui(
                     '允许读取所选问答{0}，生成可修改草稿',
-                    model ? ui('并提交给原内网模型') : ui('进行本地整理'),
+                    model ? ui('并提交给原模型') : ui('进行本地整理'),
                   )
                 }}
               </label>

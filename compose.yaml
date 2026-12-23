@@ -37,6 +37,7 @@ services:
     environment:
       ZH_PRIVATE_ADDR: ${ZH_BACK_PREFIX:-172.29.237}.10:8081
       ZH_MODE: ${ZH_MODE:-production}
+      ZH_NETWORK_MODE: ${ZH_NETWORK_MODE:-intranet}
       ZH_PUBLIC_URL: ${ZH_PUBLIC_URL:-http://127.0.0.1:8710}
       ZH_DB_PASSWORD: ${ZH_DB_PASSWORD:?missing DB password}
       ZH_ADMIN_PASSWORD: ${ZH_ADMIN_PASSWORD:?missing bootstrap password}

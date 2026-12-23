@@ -64,7 +64,7 @@ async function main() {
     ]) {
       await page.locator('#origin').fill(invalid)
       await page.locator('#enter').click()
-      await expect(page.locator('#message')).toContainText('内网')
+      await expect(page.locator('#message')).toContainText('HTTPS 根地址')
     }
     await page.getByText('本机服务', { exact: true }).click()
     await page.locator('#enter').click()

@@ -217,7 +217,7 @@ async function suggestTool() {
     if (
       !(await confirmAction(
         ui(
-          '将本次问题和所选员工的工具目录交给当前员工的默认内网模型。选中后仅发送该工具的参数定义，最多计量两次推理。不会执行工具。',
+          '将本次问题和所选员工的工具目录交给当前员工的默认模型。选中后仅发送该工具的参数定义，最多计量两次推理。不会执行工具。',
         ),
         ui('生成参数草稿'),
       ))
@@ -553,7 +553,7 @@ async function retry(d: RunDetail) {
   if (
     !(await confirmAction(
       d.run.fileCount
-        ? ui('同意将原附件重新交给相同的内网模型和获授权的审批人读取，并重新审批和计量。')
+        ? ui('同意将原附件重新交给相同的模型和获授权的审批人读取，并重新审批和计量。')
         : ui('这会保留原有引用并按当前权限重新审批和计量。'),
       ui('重新生成'),
     ))
@@ -772,7 +772,7 @@ async function send(prompt = text.value, replace?: RunDetail, voiceRequest = fal
       if (
         !service ||
         !(await confirmAction(
-          ui('本轮回答将交给内网服务「') +
+          ui('本轮回答将交给服务「') +
             service.name +
             ui('」生成作品，计入你的创作额度。') +
             (service.kind === 'edit' ? ui('同时发送本轮原图。') : ''),
@@ -1216,13 +1216,13 @@ function beginTemplate(name: string) {
                 <span v-if="auxiliary">
                   {{
                     ui(
-                      '同意将 {0} 份附件交给内网的「{1}」识别，主模型读取转录结果和其余附件。获授权的审批人可查看附件。',
+                      '同意将 {0} 份附件交给「{1}」识别，主模型读取转录结果和其余附件。获授权的审批人可查看附件。',
                       needsRoute.length,
                       auxiliary.name,
                     )
                   }}
                 </span>
-                <span v-else>{{ ui('同意本轮内网模型及获授权的审批人读取所选附件') }}</span>
+                <span v-else>{{ ui('同意本轮模型及获授权的审批人读取所选附件') }}</span>
               </label>
             </div>
             <div class="skill-finder" v-if="skillMenu" role="group" :aria-label="ui('技能菜单')">
@@ -1373,7 +1373,7 @@ function beginTemplate(name: string) {
                     ? ui('参数和说明将交给另一人审批。请勿填写密码、令牌或业务机密。')
                     : ui('提交的问题会展示给获授权的审批人。')
                   : selected.kind === 'chat'
-                    ? ui('文本由内网模型生成，重要结论请核实。')
+                    ? ui('文本由模型生成，重要结论请核实。')
                     : ui('运行结果仅对发起人可见。')
               }}
               <button class="flat" v-if="ws.can('ai:agent:teach')" @click="teaching = {}">

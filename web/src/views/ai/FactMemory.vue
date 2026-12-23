@@ -106,7 +106,7 @@ async function settings() {
   const p = options.value
   if (!p) return
   const explain = p.backend
-    ? '已确认的手填内容可手动同步到所选内网服务。启用召回后，会发送过滤后的问题用于排序。'
+    ? '已确认的手填内容可手动同步到所选服务。启用召回后，会发送过滤后的问题用于排序。'
     : '仅在平台内检索。旧服务上的副本将排队移除。'
   if (
     !(await confirmAction(

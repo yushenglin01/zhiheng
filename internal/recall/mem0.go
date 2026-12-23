@@ -41,7 +41,7 @@ func New(endpoint, key string) Index { return mem0{strings.TrimRight(endpoint, "
 var validID = regexp.MustCompile("^[a-zA-Z0-9_-]{1,128}$")
 var denied = errors.New("private memory provider unavailable")
 var missing = errors.New("memory not present")
-var client = netpolicy.Client(6 * time.Second)
+var client = netpolicy.ServiceClient(6 * time.Second)
 
 type obj = map[string]any
 

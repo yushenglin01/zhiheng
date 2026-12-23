@@ -102,10 +102,10 @@ async function save() {
 }
 </script>
 <template>
-  <Modal :title="editing ? titles[editing] : ui('内网数据库连接管理')" :wide="!editing" @close="close">
+  <Modal :title="editing ? titles[editing] : ui('数据库连接管理')" :wide="!editing" @close="close">
     <div class="stack" v-if="!editing">
       <div class="spread wrap">
-        <p class="text-muted">{{ ui('仅支持运维已批准的内网数据库，使用专用只读账号。') }}</p>
+        <p class="text-muted">{{ ui('仅支持运维已批准的数据库，使用专用只读账号。') }}</p>
         <button
           class="primary"
           :disabled="busy || !Object.keys(targets).length"

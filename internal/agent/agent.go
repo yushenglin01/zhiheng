@@ -90,7 +90,7 @@ type Remote struct {
 	Observe         func(Usage)
 }
 
-var inner = netpolicy.Client(30 * time.Second)
+var inner = netpolicy.ServiceClient(30 * time.Second)
 
 func do(ctx context.Context, client *http.Client, url, key, header string, payload, out any) error {
 	resp, e := post(ctx, client, url, key, header, payload)

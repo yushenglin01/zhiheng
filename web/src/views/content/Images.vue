@@ -143,7 +143,7 @@ async function add() {
         </label>
         <label class="row">
           <input type="checkbox" v-model="consent" />
-          {{ ui('将画面描述提交给所选内网服务，使用本人的生成额度') }}
+          {{ ui('将画面描述提交给所选服务，使用本人的生成额度') }}
         </label>
       </template>
       <template v-else>

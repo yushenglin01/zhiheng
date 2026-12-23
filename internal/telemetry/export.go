@@ -71,7 +71,7 @@ func Export(ctx context.Context, dest config.Langfuse, key string, space int64, 
 	if e != nil {
 		return e
 	}
-	h := netpolicy.Client(5 * time.Second)
+	h := netpolicy.ServiceClient(5 * time.Second)
 	defer h.CloseIdleConnections()
 	req, e := http.NewRequestWithContext(ctx, "POST", strings.TrimSuffix(dest.Endpoint, "/")+"/api/public/otel/v1/traces", bytes.NewReader(raw))
 	if e != nil {

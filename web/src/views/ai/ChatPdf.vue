@@ -112,7 +112,7 @@ function attach() {
       <div class="row wrap" v-if="missing.length && vision">
         <label class="check">
           <input type="checkbox" v-model="consent" :disabled="busy" />
-          {{ ui('同意将缺少文字的 {0} 页发给内网模型「{1}」转录并计量', missing.length, vision.name) }}
+          {{ ui('同意将缺少文字的 {0} 页发给模型「{1}」转录并计量', missing.length, vision.name) }}
         </label>
         <button :disabled="busy || !consent" @click="read">
           {{ busy ? ui('正在识别') : ui('识别扫描页') }}

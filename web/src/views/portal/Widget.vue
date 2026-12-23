@@ -342,7 +342,7 @@ function nextQuestion() {
         </label>
         <label v-if="file" class="tick">
           <input type="checkbox" v-model="consent" :disabled="posting" />
-          {{ ui('同意内网处理 {0}', file.name) }}
+          {{ ui('同意由授权服务处理 {0}', file.name) }}
         </label>
       </div>
       <div v-if="access.kind === 'tool'" class="extras stack tight">

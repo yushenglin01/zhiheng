@@ -34,11 +34,20 @@ require_install() {
     command -v docker >/dev/null || fail 'Docker and Docker Compose v2 are required'
     docker compose version >/dev/null
     # Keep the scope and key used by backup/restore identical to Compose's configuration.
-    [ -z "${COMPOSE_FILE:-}${COMPOSE_PROJECT_NAME:-}${ZH_MODE:-}${ZH_SECRET:-}${ZH_BIND:-}${ZH_DB_PASSWORD:-}${ZH_DB_ROOT_PASSWORD:-}${ZH_PUBLIC_URL:-}${ZH_PORT:-}${ZH_BACK_PREFIX:-}${ZH_ADMIN_PASSWORD:-}${COMPOSE_ENV_FILES:-}" ] || fail 'Unset exported ZH_* / COMPOSE_* deployment variables and edit this installation’s .env instead.'
+    [ -z "${COMPOSE_FILE:-}${COMPOSE_PROJECT_NAME:-}${ZH_MODE:-}${ZH_NETWORK_MODE:-}${ZH_SECRET:-}${ZH_BIND:-}${ZH_DB_PASSWORD:-}${ZH_DB_ROOT_PASSWORD:-}${ZH_PUBLIC_URL:-}${ZH_PORT:-}${ZH_BACK_PREFIX:-}${ZH_ADMIN_PASSWORD:-}${COMPOSE_ENV_FILES:-}" ] || fail 'Unset exported ZH_* / COMPOSE_* deployment variables and edit this installation’s .env instead.'
     case "$(setting ZH_MODE)" in
         demo) [ "$(setting ZH_BIND)" = 127.0.0.1 ] || fail 'The demo may only bind to 127.0.0.1' ;;
         production) ;;
         *) fail 'Unknown mode';;
+    esac
+    case "$(setting ZH_NETWORK_MODE)" in
+        ""|intranet) ;;
+        public)
+            [ "$(setting ZH_MODE)" = production ] || fail 'Public access requires production mode'
+            [ "$(setting ZH_BIND)" = 127.0.0.1 ] || fail 'Bind the application to 127.0.0.1 behind the HTTPS proxy'
+            case "$(setting ZH_PUBLIC_URL)" in https://*) ;; *) fail 'Public access requires an HTTPS origin' ;; esac
+            ;;
+        *) fail 'ZH_NETWORK_MODE must be intranet or public' ;;
     esac
     docker compose config --quiet
     check_images

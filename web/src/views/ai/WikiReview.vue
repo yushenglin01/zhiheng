@@ -69,7 +69,7 @@ async function decide(decision: 'approve' | 'reject' | 'cancel') {
   if (
     decision === 'approve' &&
     !(await confirmAction(
-      ui('将以上内容发送至已批准的内网知识库 ') +
+      ui('将以上内容发送至已批准的知识库 ') +
         v.base +
         ui('，目标状态为') +
         (v.mode === 'publish' ? ui('发布') : ui('草稿')) +

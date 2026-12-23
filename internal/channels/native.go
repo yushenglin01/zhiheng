@@ -114,7 +114,7 @@ func (n *Native) connect(ctx context.Context) (*websocket.Conn, uint64, error) {
 	if port == "" {
 		port = "443"
 	}
-	tcp, e := netpolicy.DialContext(ctx, "tcp", net.JoinHostPort(u.Hostname(), port))
+	tcp, e := netpolicy.DialServiceTLS(ctx, "tcp", net.JoinHostPort(u.Hostname(), port))
 	if e != nil {
 		return nil, 0, e
 	}

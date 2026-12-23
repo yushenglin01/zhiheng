@@ -412,7 +412,7 @@ onMounted(load)
           <small v-if="!chatSkill">{{ ui('选择文本对话技能后可授权私聊附件。') }}</small>
           <label v-else class="tick">
             <input type="checkbox" v-model="media" />
-            {{ ui('允许内网模型处理我的私聊附件，每条限 3 MiB') }}
+            {{ ui('允许模型处理我的私聊附件，每条限 3 MiB') }}
           </label>
           <label v-if="chatSkill && robot.voice && media && answer" class="tick">
             <input type="checkbox" v-model="voice" />

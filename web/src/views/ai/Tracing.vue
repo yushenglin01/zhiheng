@@ -21,7 +21,7 @@ async function action(what: 'read' | 'probe' | 'enable' | 'stop') {
   if (busy.value) return
   if (
     what === 'probe' &&
-    !(await confirmAction(ui('向登记的内网采集端发送一条不含业务内容的合成事件。'), ui('确认测试')))
+    !(await confirmAction(ui('向登记的采集端发送一条不含业务内容的合成事件。'), ui('确认测试')))
   )
     return
   if (what === 'enable' && !consent.value) return
@@ -109,7 +109,7 @@ onMounted(() => action('read'))
           <small>
             {{
               ui(
-                '启用或修改采样比例后只采集新启动的任务。关闭后停止上报和重试，已接收的事件由内网采集端保留。',
+                '启用或修改采样比例后只采集新启动的任务。关闭后停止上报和重试，已接收的事件由采集端保留。',
               )
             }}
           </small>

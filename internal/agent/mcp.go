@@ -208,7 +208,7 @@ func (p PrivateTools) Invoke(ctx context.Context, q ToolRequest) (ToolResult, er
 	}
 	httpClient := p.client
 	if httpClient == nil {
-		httpClient = netpolicy.Client(18 * time.Second)
+		httpClient = netpolicy.ServiceClient(18 * time.Second)
 	}
 	hc := *httpClient
 	hc.Transport = toolTransport{base: httpClient.Transport, key: p.Service.Key, endpoint: p.Service.Endpoint, legacy: p.Service.Transport == "sse", postPath: p.Service.PostPath}

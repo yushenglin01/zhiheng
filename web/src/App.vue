@@ -406,6 +406,9 @@ watch(
       </template>
       <template v-else>
         <h1>{{ ui('登录数据工作台') }}</h1>
+        <small v-if="ws.info?.publicNetwork">
+          {{ ui('公网部署，已授权的服务可能在外部处理数据。') }}
+        </small>
         <button
           v-for="p in ws.info?.providers"
           :key="p.code"
@@ -489,7 +492,9 @@ watch(
                   ? ui('空间 ') + ws.user.spaceId
                   : ws.info?.demo
                     ? ui('演示空间')
-                    : ui('内网部署')
+                    : ws.info?.publicNetwork
+                      ? ui('公网部署')
+                      : ui('内网部署')
               }}
               · v{{ ws.info?.version }}
             </small>

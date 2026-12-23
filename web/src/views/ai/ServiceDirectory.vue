@@ -114,7 +114,7 @@ async function submit(test: boolean) {
     const desc = !p.choice.active
       ? '停用后，引用此服务的任务可能无法继续。关联配置会保留。'
       : p.choice.kind === 'embedding'
-        ? '只将用户已获准查看的本地片段发给该内网服务排序，替换当前默认向量服务。'
+        ? '只将用户已获准查看的本地片段发给该服务排序，替换当前默认向量服务。'
         : '该设置对本工作空间生效。依赖旧版本或旧参数的待审批任务可能需要重新提交。'
     if (!(await confirmAction(desc, ui('应用服务设置')))) return
     await api('/ai/services', p, 'PUT')
@@ -131,10 +131,10 @@ onMounted(() => load())
 </script>
 <template>
   <Modal :title="models ? ui('模型服务接入') : ui('工具与运行时接入')" wide @close="emit('close')">
-    <p class="muted">{{ ui('仅可接入运维批准的内网端点，凭据由服务端保管。变更范围为当前工作空间。') }}</p>
+    <p class="muted">{{ ui('仅可接入运维批准的端点，凭据由服务端保管。变更范围为当前工作空间。') }}</p>
     <div v-if="directory && !rows.length" class="empty">
       <Cable />
-      {{ ui('尚未登记可用端点，请在内网配置中添加服务别名。') }}
+      {{ ui('尚未登记可用端点，请在服务配置中添加服务别名。') }}
     </div>
     <div v-else-if="directory" class="directory">
       <div class="stack tight">

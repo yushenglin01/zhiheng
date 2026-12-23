@@ -1,6 +1,6 @@
 # 知衡 · ZhiHeng 企业数据工作台
 
-Go + Vue 3 的内网数据平台。管理员配置 PostgreSQL、MySQL、MariaDB、ClickHouse 只读数据源或上传 CSV，定义日期、部门、指标和维度。发布后，平台生成 Rill 项目，用独立的 Rill Runtime 检查候选版本，验证成功后切换在线版本。问数、透视分析和自动报表都使用这套语义和权限。
+Go + Vue 3 的企业数据平台。默认使用内网模式，生产环境可[开启公网 HTTPS 访问](docs/public-network.md)。管理员配置 PostgreSQL、MySQL、MariaDB、ClickHouse 只读数据源或上传 CSV，定义日期、部门、指标和维度。发布后，平台生成 Rill 项目，用独立的 Rill Runtime 检查候选版本，验证成功后切换在线版本。问数、透视分析和自动报表都使用这套语义和权限。
 
 **源码版 1.4.0 · 单机 Docker Compose · Linux amd64**。在同一个平台管理多工作空间、角色和数据授权，使用数字员工、知识 Wiki、协作团队和自动工作流。可用[一句话生成报表流程](docs/workflows.md)，按收件人权限重算。周报和获准的对话回答可导出 PDF、Word、Excel 和 PowerPoint。内容工作室支持双人复核后定时发布内刊。本仓库提供源码、演示数据和验收脚本。构建依赖、镜像、服务密钥、业务数据和离线安装包另行准备。
 
@@ -23,7 +23,11 @@ make images
 make preview
 ```
 
-打开 [http://localhost:8725](http://localhost:8725)。`make images` 生成应用、Rill 和 PostgreSQL 三个本地镜像，开发预览无需打包。构建环境和业务网络应分开。内网部署时由组织在构建区核验依赖，通过受控渠道导入。模型、知识、消息、身份及遥测服务均可选，服务地址只允许指向获准的内部系统。
+打开 [http://localhost:8725](http://localhost:8725)。`make images` 生成应用、Rill 和 PostgreSQL 三个本地镜像，开发预览无需打包。构建环境和业务网络应分开。内网部署时由组织在构建区核验依赖，通过受控渠道导入。模型、知识、消息、身份及遥测服务均可选，由运维登记。
+
+## 部署到外网服务器
+
+在 Linux amd64 上使用独立的生产安装。首次初始化用 `sh scripts/init.sh production`，已有生产环境直接编辑安装目录的 `.env`。设置 `ZH_NETWORK_MODE=public`、`ZH_PUBLIC_URL=https://你的域名`，保留 `ZH_BIND=127.0.0.1`。按[公网部署说明](docs/public-network.md)配置同机 HTTPS 代理，再运行 `sh scripts/start.sh`。切回内网用 `ZH_NETWORK_MODE=intranet`。请勿将免密预览转发到公网。
 
 ## 查看独立预览
 
@@ -101,7 +105,7 @@ sh scripts/status.sh
 
 内置中文规则问数、本地文档检索、按角色和部门授权、任务审批与站内报表。可连接内网兼容模型、WeKnora 检索接口和 OIDC 身份服务。包内没有第三方模型权重或企业身份数据。使用独立的 Rill 核心引擎和自研 Vue 页面，当前覆盖常用指标、趋势、分组、筛选和透视。未提供 Rill Cloud、完整 Canvas 编辑器、外部邮件投递、多节点高可用或任意 SQL 执行。
 
-企业微信、钉钉与飞书可用私有长连接或内网中继，内容工作室在站内刊发。平台直连的模型、知识库、MCP、消息与图像服务使用企业提供的内网地址。可选的独立执行器负责已授权的公网请求，部署时还需核对它的网络出口。Windows、macOS 和 Linux 桌面端支持远程平台、本机后端和可选的签名内网更新。
+企业微信、钉钉与飞书可用长连接或内网中继，内容工作室在站内刊发。公网模式允许平台直连已登记的 HTTPS 服务。独立执行器有自己的网络策略。Windows、macOS 和 Linux 桌面端支持远程平台、本机后端和可选的签名内网更新。
 
 每个数据源采用有界快照，UTF-8 CSV 上限为 16 MiB、15 万行、80 列，数据库抽取也遵守这组限制。大表请先建立受限的业务汇总视图。容量、响应时间和恢复时间需要用目标机器及业务数据测量。
 

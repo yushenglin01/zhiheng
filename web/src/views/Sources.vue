@@ -91,7 +91,7 @@ async function update() {
     <div class="title-row">
       <div>
         <h1>{{ ui('数据源') }}</h1>
-        <p>{{ ui('接入内网只读视图或文件，管理快照刷新与发布状态。') }}</p>
+        <p>{{ ui('接入只读视图或文件，管理快照刷新与发布状态。') }}</p>
       </div>
       <div class="actions">
         <button :aria-label="ui('刷新列表')" @click="ws.loadSources().catch(notifyError)">
@@ -222,7 +222,7 @@ async function update() {
       <div class="stack tight panel pad">
         <h3 class="row">
           <Database />
-          {{ ui('内网业务数据库') }}
+          {{ ui('业务数据库') }}
         </h3>
         <p class="text-muted">
           {{

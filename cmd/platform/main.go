@@ -12,6 +12,7 @@ import (
 
 	"zhiheng/internal/config"
 	"zhiheng/internal/extensions"
+	"zhiheng/internal/netpolicy"
 	"zhiheng/internal/runtimeapp"
 )
 
@@ -53,6 +54,9 @@ func run() error {
 	cfg, e := config.Load()
 	if e != nil {
 		return e
+	}
+	if cfg.PublicNetwork {
+		netpolicy.EnablePublicServices()
 	}
 	return runtimeapp.Serve(ctx, cfg, nil)
 }

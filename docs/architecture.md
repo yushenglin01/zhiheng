@@ -61,7 +61,7 @@
 | 资料与成品 | `internal/wiki`、`internal/office`、`internal/editorial` | 来源按修订和当前权限复查。导出使用自己的结果。内刊发布受双人复核和排期检查约束。 |
 | 内网集成 | `internal/dispatch`、`internal/channels`、`sdk/relay`、`web/public/zh-chat.js` | 通知按事件键去重并重试，私聊需个人配对。嵌入使用独立窗口和短期授权，不向门户暴露主站会话。 |
 | 受控扩展 | `internal/extensions`、`sdk/plugin`、`cmd/acpbridge` | WASI 扩展按摘要加载。原生 ACP 需要额外部署无网络的桥接进程。参考[扩展部署](extensions.md)。 |
-| 观测和启用范围 | `internal/telemetry`、`internal/server` | 追踪仅按显式配置发送到受控内网端点，灰度范围与现有角色权限取交集。 |
+| 观测和启用范围 | `internal/telemetry`、`internal/server` | 追踪仅按显式配置发送到受控端点，遵守[网络模式](public-network.md)。灰度范围与现有角色权限取交集。 |
 | 客户端 | `web/src/appearance.ts`、`cmd/desktop`、`desktop/app` | 浏览器本地记录主题与语言。Windows、macOS 和 Linux [桌面客户端](desktop.md)可连接中心服务或启用隔离的本机后端。 |
 | 自主协作 | `internal/server/team_orchestration.go`、`scripts/tool-worker` | 主管提出岗位、派工和简报，服务端核验权限与预算。需要操作外部资源时，独立执行器按批准的参数执行，任务板记录证据和复核结论。 |
 | 合成演示 | `cmd/codexdemo`、`scripts/codex-demo` | [GPT 演示](codex-demo.md)使用独立的 Compose 项目。宿主机上的 Codex CLI 使用已登录账号调用云端，容器只持有配对凭据。 |

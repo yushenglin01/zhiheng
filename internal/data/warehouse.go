@@ -23,7 +23,7 @@ import (
 )
 
 var warehouseName = regexp.MustCompile(`^[\p{L}_][\p{L}\p{N}_]{0,62}$`)
-var warehouseFailure = core.Bad("无法读取数据库，请检查内网连接、证书、数据库类型、只读账号和授权视图")
+var warehouseFailure = core.Bad("无法读取数据库，请检查网络连接、证书、数据库类型、只读账号和授权视图")
 var grantFailure = core.Bad("请使用仅有业务表 SELECT 权限的独立账号，ClickHouse 账号需设置 readonly=1")
 
 func extractSQL(t config.PGTarget, in Input) (string, error) {
@@ -123,6 +123,7 @@ func mysqlRead(ctx context.Context, a config.Connection, q string, w *csv.Writer
 	c.DialFunc = netpolicy.DialContext
 	if !t.AllowPlaintext {
 		c.TLS = &tls.Config{MinVersion: tls.VersionTLS12, ServerName: t.Host}
+		c.DialFunc = netpolicy.DialServiceTLS
 	}
 	c.MultiStatements = false
 	c.AllowAllFiles = false
@@ -219,7 +220,7 @@ func clickRead(ctx context.Context, a config.Connection, q string, w *csv.Writer
 		scheme = "http"
 	}
 	u := url.URL{Scheme: scheme, Host: net.JoinHostPort(t.Host, strconv.Itoa(t.Port)), Path: "/", RawQuery: url.Values{"database": {t.Database}}.Encode()}
-	c := netpolicy.Client(16 * time.Second)
+	c := netpolicy.ServiceClient(16 * time.Second)
 	defer c.CloseIdleConnections()
 	request := func(statement string) (io.ReadCloser, error) {
 		req, e := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), strings.NewReader(statement))

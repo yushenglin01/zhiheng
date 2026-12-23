@@ -66,7 +66,7 @@ func serve(parent context.Context, cfg config.Config, bound chan<- struct{}, sta
 		return s
 	}
 	private := run(privateListener, cfg.PrivateAddr, app.Private())
-	public := run(publicListener, cfg.Addr, app.Handler())
+	public := run(publicListener, cfg.Addr, networkHandler(cfg, app.Handler()))
 	done := make(chan struct{})
 	go func() { defer close(done); app.Work(ctx) }()
 	if bound != nil {
@@ -78,7 +78,7 @@ func serve(parent context.Context, cfg config.Config, bound chan<- struct{}, sta
 		case <-ctx.Done():
 		}
 	}
-	slog.Info("ZhiHeng online", "version", config.Version, "demo", cfg.Demo)
+	slog.Info("ZhiHeng online", "version", config.Version, "demo", cfg.Demo, "publicNetwork", cfg.PublicNetwork)
 	select {
 	case <-ctx.Done():
 	case e = <-errs:

@@ -4,6 +4,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const {
   privateIP,
+  serviceIP,
   originOf,
   connection,
   sameService,
@@ -14,7 +15,20 @@ const {
 } = require('../app/policy.cjs')
 const { hostEnvironment } = require('../app/host.cjs')
 
-test('Only canonical private origins, with HTTP confined to loopback', () => {
+test('Public DNS requires a successful public probe and cannot switch to a private address', () => {
+  for (const ip of ['8.8.8.8', '2606:4700:4700::1111']) {
+    assert(serviceIP(ip, true))
+    assert(!serviceIP(ip, false))
+  }
+  for (const ip of ['127.0.0.1', '10.0.0.1', '::1', 'fd00::1']) {
+    assert(!serviceIP(ip, true))
+    assert(serviceIP(ip, false))
+  }
+  for (const ip of ['0.0.0.0', '100.64.0.1', '169.254.169.254', '192.0.2.1', '224.1.2.3', 'fe80::1', '2001:db8::1', '::ffff:169.254.169.254'])
+    assert(!serviceIP(ip, true), ip)
+})
+
+test('Only canonical domains or private IPs, with HTTP confined to loopback', () => {
   for (const address of [
     '127.1.2.3',
     '10.1.2.3',

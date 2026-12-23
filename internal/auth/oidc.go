@@ -39,7 +39,7 @@ func NewSSO(c config.OIDC, base string) *SSO {
 	if c.Issuer == "" {
 		return nil
 	}
-	return newSSO(c, base, netpolicy.Client(12*time.Second))
+	return newSSO(c, base, netpolicy.ServiceClient(12*time.Second))
 }
 func newSSO(c config.OIDC, base string, client *http.Client) *SSO {
 	ctx := oidc.ClientContext(context.Background(), client)
@@ -69,10 +69,10 @@ func (o *SSO) Start(ctx context.Context, linkSession string) (string, string, er
 	}
 	ips, e := net.DefaultResolver.LookupNetIP(ctx, "ip", u.Hostname())
 	if e != nil || len(ips) == 0 {
-		return "", "", core.Fail(503, "无法连接内网身份服务")
+		return "", "", core.Fail(503, "无法连接身份服务")
 	}
 	for _, ip := range ips {
-		if !netpolicy.Allowed(ip) {
+		if !netpolicy.ServiceAddress(ip) {
 			return "", "", core.Denied
 		}
 	}

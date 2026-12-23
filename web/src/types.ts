@@ -20,6 +20,7 @@ export interface Info {
   providers?: { code: string; name: string; selfLink: boolean }[]
   hasSession: boolean
   demo: boolean
+  publicNetwork?: boolean
   ready: boolean
   version: string
   model: boolean

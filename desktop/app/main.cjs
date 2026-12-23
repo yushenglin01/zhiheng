@@ -159,7 +159,7 @@ function unavailable(win, reason) {
 
 async function enter(raw) {
   const selected = connection(raw)
-  if (!selected) return { error: '请填写完整的内网 HTTPS 根地址。本机可用 http://localhost:端口。' }
+  if (!selected) return { error: '请填写完整的 HTTPS 根地址。本机可用 http://localhost:端口。' }
   if (busy) return { error: '正在处理上一次连接，请稍后重试。' }
   busy = true
   let candidate, started
@@ -200,7 +200,7 @@ async function enter(raw) {
     )
       throw new Error('服务地址校验失败。')
     if (quitting) return {}
-    const ses = await serviceSession(selected, origin)
+    const ses = await serviceSession(selected, origin, reply.publicNetwork === true)
     const win = new BrowserWindow({
       title: '知衡',
       width: 1440,

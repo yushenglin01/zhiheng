@@ -416,7 +416,7 @@ async function test(p: Profile | Tool) {
         <p>
           {{
             model
-              ? ui('从运维登记的内网服务中选择模型，使用固定测试内容验证连接。')
+              ? ui('从运维登记的服务中选择模型，使用固定测试内容验证连接。')
               : tool
                 ? ui('管理 MCP、受控扩展和执行工具。工具申请由另一人审批。')
                 : ui('配置数字员工可执行的任务类型和输入模板。')
@@ -668,7 +668,7 @@ async function test(p: Profile | Tool) {
       <Lock />
       {{
         model
-          ? ui('服务地址和密钥仅保存在内网服务器上。测试不会发送业务数据。')
+          ? ui('服务地址和密钥仅保存在平台服务器上。测试不会发送业务数据。')
           : tool
             ? ui('测试只核对服务声明和参数结构，不会执行工具。服务端负责校验实际业务权限。')
             : ui('输入模板仅替换用户问题，不能执行脚本或直接访问数据库。')
@@ -856,7 +856,7 @@ async function test(p: Profile | Tool) {
                 v-model.trim="form.prompt"
                 rows="5"
                 maxlength="3000"
-                :placeholder="ui('此段文本会随角色指令发给获准的内网模型。')"
+                :placeholder="ui('此段文本会随角色指令发给获准的模型。')"
               />
             </label>
             <details class="sys-box pad">

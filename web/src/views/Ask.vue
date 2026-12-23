@@ -394,7 +394,7 @@ watch(
           {{
             ui(
               '{0} · {1} 至 {2}',
-              ws.info?.model ? ui('内网模型解析') : ui('本地规则解析'),
+              ws.info?.model ? ui('模型解析') : ui('本地规则解析'),
               ws.source.from,
               ws.source.to,
             )

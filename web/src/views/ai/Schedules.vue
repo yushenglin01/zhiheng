@@ -69,7 +69,7 @@ async function start(p: Plan) {
     cron: '按原规则派发，仍受冷却和限速限制。',
     report: '按原收件范围执行报表投递。',
     flow: '按已发布版本及默认参数执行。',
-    wiki: '按当前专题配置加工，使用内网模型时计入额度。',
+    wiki: '按当前专题配置加工，使用模型时计入额度。',
   }[p.kind]
   if (
     !(await confirmAction(

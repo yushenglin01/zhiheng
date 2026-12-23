@@ -7,7 +7,7 @@ test('内网服务未登记时的可操作指引', async ({ page }) => {
     await page.goto(path)
     await page.getByRole('button', { name, exact: true }).click()
     const d = page.getByRole('dialog', { name })
-    await expect(d).toContainText('仅可接入运维批准的内网端点')
+    await expect(d).toContainText('仅可接入运维批准的端点')
     await expect(d).toContainText('尚未登记可用端点')
     await d.getByRole('button', { name: '完成' }).click()
   }

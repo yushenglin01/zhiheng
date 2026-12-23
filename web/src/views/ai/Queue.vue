@@ -288,7 +288,7 @@ async function cancel(item: Run) {
         <div v-if="decision.artifactKind" class="alert">
           {{
             ui(
-              '通过后将用回答调用一次内网创作服务 {0} {1}',
+              '通过后将用回答调用一次创作服务 {0} {1}',
               decision.artifactProvider,
               decision.artifactVoice,
             )

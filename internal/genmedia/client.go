@@ -27,7 +27,7 @@ var (
 	Failed      = errors.New("provider failed")
 	handle      = regexp.MustCompile("^[A-Za-z0-9_-]{1,120}$")
 	filename    = regexp.MustCompile("^[a-zA-Z0-9_\u4e00-\u9fff][a-zA-Z0-9_\u4e00-\u9fff. -]{0,180}$")
-	intranet    = netpolicy.Client(100 * time.Second)
+	mediaHTTP   = netpolicy.ServiceClient(100 * time.Second)
 )
 
 type endpoint config.MediaService
@@ -45,7 +45,7 @@ func (s endpoint) request(ctx context.Context, path, typ string, body io.Reader,
 		r.Header.Set("Content-Type", typ)
 	}
 	r.Header.Set("Authorization", "Bearer "+s.Key)
-	res, e := intranet.Do(r)
+	res, e := mediaHTTP.Do(r)
 	if e != nil {
 		return nil, Unclear
 	}

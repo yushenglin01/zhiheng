@@ -48,7 +48,7 @@ test('切换创作方式时收回确认，预览和下载需单独点击', async
   )
   await page.goto('/media')
   const btn = (name: string) => page.getByRole('button', { name, exact: true })
-  const consent = page.getByLabel('同意将以上内容交给所选内网服务处理')
+  const consent = page.getByLabel('同意将以上内容交给所选服务处理')
   await page.getByLabel('创作指令').fill(asset.prompt)
   await expect(btn('开始生成')).toBeDisabled()
   await consent.check()

@@ -145,7 +145,7 @@ test('合成麦克风验证按住转写、连续对话、逐轮朗读及关闭�
   const { sounds, messages } = await scenario(page)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('语音').click()
-  const consent = page.getByLabel(/同意使用所选内网语音服务/)
+  const consent = page.getByLabel(/同意使用所选语音服务/)
   const press = button('按住说话')
   await expect(press).toBeDisabled()
   await page.getByLabel('朗读音色').selectOption('mei')

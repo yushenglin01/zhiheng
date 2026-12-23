@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata"
+
+	"zhiheng/internal/netpolicy"
 )
 
 const Version = "1.4.0"
@@ -132,7 +134,7 @@ type Services struct {
 type Config struct {
 	SessionSuffix                                                                         string
 	Addr, PrivateAddr, PublicURL, PrivateURL, RuntimeURL, ProjectPath, DB, AdminPass, Key string
-	Demo, Secure                                                                          bool
+	Demo, Secure, PublicNetwork                                                           bool
 	Services                                                                              Services
 }
 
@@ -176,6 +178,16 @@ func Load() (Config, error) {
 	}
 	c.Secure = strings.HasPrefix(c.PublicURL, "https://")
 	host, _ := url.Parse(c.PublicURL)
+	switch env("NETWORK_MODE", "intranet") {
+	case "intranet":
+	case "public":
+		if c.Demo || !netpolicy.Origin(c.PublicURL, false) || net.ParseIP(host.Hostname()) != nil || !strings.Contains(host.Hostname(), ".") {
+			return c, errors.New("public networking requires production mode and a canonical HTTPS domain in ZH_PUBLIC_URL")
+		}
+		c.PublicNetwork = true
+	default:
+		return c, errors.New("ZH_NETWORK_MODE must be intranet or public")
+	}
 	if !c.Secure && host.Hostname() != "localhost" && !net.ParseIP(host.Hostname()).IsLoopback() {
 		return c, errors.New("HTTPS required outside loopback")
 	}

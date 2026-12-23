@@ -19,7 +19,7 @@ import (
 
 func (a *App) info(r *request) (any, error) {
 	raw, _ := r.Cookie("zh_session" + a.Cfg.SessionSuffix)
-	return obj{"oidc": len(a.identities) > 0, "providers": a.identities, "hasSession": raw != "", "demo": a.Cfg.Demo, "version": config.Version, "ready": a.ready.Load(), "model": a.services().Model.Endpoint != "", "weknora": a.Cfg.Services.Knowledge.Endpoint != ""}, nil
+	return obj{"oidc": len(a.identities) > 0, "providers": a.identities, "hasSession": raw != "", "demo": a.Cfg.Demo, "publicNetwork": a.Cfg.PublicNetwork, "version": config.Version, "ready": a.ready.Load(), "model": a.services().Model.Endpoint != "", "weknora": a.Cfg.Services.Knowledge.Endpoint != ""}, nil
 }
 func (a *App) cookie(r *request, value string, max int) {
 	http.SetCookie(r.Writer, &http.Cookie{Name: "zh_session" + a.Cfg.SessionSuffix, Value: value, MaxAge: max, Path: "/", HttpOnly: true, Secure: a.Cfg.Secure, SameSite: http.SameSiteStrictMode})

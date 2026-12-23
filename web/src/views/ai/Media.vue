@@ -203,7 +203,7 @@ async function download(i: Asset, send = false) {
       <div>
         <h1 v-if="!runId">{{ ui('多媒体') }}</h1>
         <p>
-          {{ ui('{0}保留 14 天。仅使用已获授权的内网服务。', runId ? ui('本条消息的作品') : ui('个人作品')) }}
+          {{ ui('{0}保留 14 天。仅使用已获授权的服务。', runId ? ui('本条消息的作品') : ui('个人作品')) }}
         </p>
       </div>
       <button @click="load()" :disabled="busy">
@@ -296,7 +296,7 @@ async function download(i: Asset, send = false) {
       <div class="spread wrap">
         <label class="row">
           <input type="checkbox" v-model="consent" :disabled="busy" />
-          {{ ui('同意将以上内容交给所选内网服务处理') }}
+          {{ ui('同意将以上内容交给所选服务处理') }}
         </label>
         <button
           type="submit"

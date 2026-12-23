@@ -277,7 +277,7 @@ async function save() {
               </label>
               <label class="row">
                 <input type="checkbox" v-model="consent" :disabled="busy" />
-                {{ ui('已确认可向所选内网模型发送页图') }}
+                {{ ui('已确认可向所选模型发送页图') }}
               </label>
               <div class="row wrap">
                 <button :disabled="busy || !consent" @click="ocr(false)">

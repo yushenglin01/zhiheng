@@ -1,7 +1,7 @@
 'use strict'
 
 const { createHash } = require('node:crypto')
-const { isIP } = require('node:net')
+const { BlockList, isIP } = require('node:net')
 
 const pages = Object.freeze({ teams: '/teams', home: '/', agents: '/agents', ask: '/ask' })
 const defaultOrigin = 'http://localhost:8722'
@@ -23,6 +23,23 @@ function privateIP(input) {
     return privateIP([hi >> 8, hi & 255, lo >> 8, lo & 255].join('.'))
   }
   return ip === '::1' || /^f[cd][0-9a-f]{2}:/.test(ip)
+}
+
+// Match the Go probe when Chromium resolves the service again. A public
+// connection is only enabled by the authenticated HTTPS probe, never history.
+const reserved = new BlockList()
+for (const [address, prefix] of [
+  ['0.0.0.0', 8], ['100.64.0.0', 10], ['169.254.0.0', 16], ['192.0.0.0', 24],
+  ['192.0.2.0', 24], ['192.88.99.0', 24], ['198.18.0.0', 15], ['198.51.100.0', 24],
+  ['203.0.113.0', 24], ['224.0.0.0', 3], ['2001::', 23], ['2001:db8::', 32],
+  ['2002::', 16], ['3fff::', 20],
+]) reserved.addSubnet(address, prefix, isIP(address) === 6 ? 'ipv6' : 'ipv4')
+
+function serviceIP(address, publicNetwork) {
+  if (!publicNetwork) return privateIP(address)
+  if (isIP(address) === 4) return !privateIP(address) && !reserved.check(address)
+  if (isIP(address) !== 6 || address.includes('%')) return false
+  return /^[23][a-f0-9]{3}:/i.test(address) && !reserved.check(address, 'ipv6')
 }
 
 // Go validates the same origin and all DNS answers before a browser session
@@ -112,6 +129,7 @@ module.exports = {
   defaultPage,
   defaultOrigin,
   privateIP,
+  serviceIP,
   originOf,
   sameService,
   connection,

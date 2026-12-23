@@ -36,7 +36,10 @@ def run(*args):
 
 
 def local_compose():
-    return distribution_compose().replace("restart: unless-stopped", 'restart: "no"').replace(
+    # Previews never opt into public networking. Keep existing preview templates valid.
+    return distribution_compose().replace(
+        "      ZH_NETWORK_MODE: ${ZH_NETWORK_MODE:-intranet}\n", ""
+    ).replace("restart: unless-stopped", 'restart: "no"').replace(
         "      ZH_PRIVATE_ADDR:", "      ZH_SESSION_SUFFIX: _preview140\n      ZH_PRIVATE_ADDR:"
     )
 

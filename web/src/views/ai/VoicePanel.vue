@@ -195,7 +195,7 @@ async function read(t?: RunDetail) {
   issue.value = ''
   if (!consent.value) {
     if (
-      !(await confirmAction(ui('将本次朗读正文交给所选内网语音服务，消耗本人创作额度。'), ui('确认朗读'))) ||
+      !(await confirmAction(ui('将本次朗读正文交给所选语音服务，消耗本人创作额度。'), ui('确认朗读'))) ||
       token !== session
     )
       return
@@ -376,7 +376,7 @@ async function continuous() {
     <template v-if="open">
       <label class="tick" v-if="!engaged">
         <input type="checkbox" v-model="consent" />
-        {{ ui('同意使用所选内网语音服务，转写和朗读计入多媒体额度') }}
+        {{ ui('同意使用所选语音服务，转写和朗读计入多媒体额度') }}
       </label>
       <small v-if="stt && !supported">{{ ui('录音需要安全浏览器环境，请使用 HTTPS 或回环地址。') }}</small>
       <div class="row wrap tight">

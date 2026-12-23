@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-var ErrAddress = errors.New("only private and loopback destinations are allowed")
+var ErrAddress = errors.New("destination blocked by network policy")
 
 func Allowed(addr netip.Addr) bool {
 	addr = addr.Unmap()
@@ -21,6 +21,10 @@ func Allowed(addr netip.Addr) bool {
 // DialContext checks every resolved address and dials the numeric address
 // directly, leaving the original host intact for TLS certificate checks.
 func DialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	return dial(ctx, network, address, Allowed)
+}
+
+func dial(ctx context.Context, network, address string, allowed func(netip.Addr) bool) (net.Conn, error) {
 	switch network {
 	case "tcp", "tcp4", "tcp6":
 	default:
@@ -39,7 +43,7 @@ func DialContext(ctx context.Context, network, address string) (net.Conn, error)
 	dial := net.Dialer{Timeout: 4 * time.Second, KeepAlive: 30 * time.Second}
 	var last error = ErrAddress
 	for _, ip := range ips {
-		if !Allowed(ip) {
+		if !allowed(ip) {
 			continue
 		}
 		c, e := dial.DialContext(ctx, network, net.JoinHostPort(ip.Unmap().String(), port))

@@ -316,7 +316,7 @@ onMounted(async () => {
           </small>
         </template>
         <small v-if="s.target === 'pipeline'">
-          {{ ui('按已保存的配置更新来源并处理整个专题，使用内网模型时计入额度。') }}
+          {{ ui('按已保存的配置更新来源并处理整个专题，使用模型时计入额度。') }}
         </small>
         <label v-if="s.target === 'wiki' || s.target === 'pipeline'">
           {{ ui('知识专题') }}

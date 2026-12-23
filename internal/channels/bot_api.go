@@ -18,7 +18,7 @@ import (
 	"zhiheng/sdk/relay"
 )
 
-var privateHTTP = netpolicy.Client(18 * time.Second)
+var channelHTTP = netpolicy.ServiceClient(18 * time.Second)
 var resource = regexp.MustCompile("^[a-zA-Z0-9_@.-]{1,196}$")
 
 func (n *Native) request(ctx context.Context, method, path, mime string, body io.Reader, auth bool, limit int64) ([]byte, error) {
@@ -43,7 +43,7 @@ func (n *Native) request(ctx context.Context, method, path, mime string, body io
 			req.Header.Set("x-acs-dingtalk-access-token", key)
 		}
 	}
-	res, e := privateHTTP.Do(req)
+	res, e := channelHTTP.Do(req)
 	if e != nil {
 		return nil, protocolError
 	}

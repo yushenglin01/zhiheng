@@ -156,7 +156,7 @@ async function start(kind: keyof typeof kinds, q = '') {
   if (
     data.value.plan.recipe.agentId &&
     ['process', 'research'].includes(kind) &&
-    !(await confirmAction(ui('将选取本专题材料交给已授权的内网模型，计入额度。'), ui('开始加工')))
+    !(await confirmAction(ui('将选取本专题材料交给已授权的模型，计入额度。'), ui('开始加工')))
   )
     return
   await act(async () => {
@@ -392,7 +392,7 @@ function pick(label: string) {
           </div>
           <label v-if="choice" class="row">
             <input v-model="consent" type="checkbox" />
-            {{ ui('同意将当前资料、研究问题及未人工修改的旧稿提交给所选内网模型，用于已配置的加工和研究') }}
+            {{ ui('同意将当前资料、研究问题及未人工修改的旧稿提交给所选模型，用于已配置的加工和研究') }}
           </label>
           <div class="row">
             <b class="grow">{{ ui('页面类型与提取模板') }}</b>

@@ -16,6 +16,35 @@ import (
 	"zhiheng/internal/config"
 )
 
+func TestPublicPlatformHandshake(t *testing.T) {
+	for _, tc := range []struct {
+		name              string
+		enabled, demo, ok bool
+	}{
+		{"public production", true, false, true},
+		{"private production", false, false, false},
+		{"demo", true, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/readyz" {
+					_ = json.NewEncoder(w).Encode(map[string]string{"status": "ready"})
+					return
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"ready": true, "version": config.Version, "hasSession": false,
+					"demo": tc.demo, "publicNetwork": tc.enabled,
+				})
+			}))
+			defer srv.Close()
+			reply, err := readPlatform(t.Context(), srv.URL, true, srv.Client())
+			if (err == nil) != tc.ok || reply.PublicNetwork != tc.ok {
+				t.Errorf("public probe: %+v %v", reply, err)
+			}
+		})
+	}
+}
+
 func TestDesktopProbe(t *testing.T) {
 	bad := []string{"https://8.8.8.8", "http://user@127.0.0.1", "http://127.0.0.1?auth=secret", "https://127.0.0.1/path"}
 	for _, origin := range bad {

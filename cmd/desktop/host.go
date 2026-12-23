@@ -19,9 +19,10 @@ import (
 // The GUI consumes a bounded JSON handshake on stdout. Keep database
 // diagnostics and configuration values out of the UI and error messages.
 type hostReply struct {
-	Origin  string `json:"origin,omitempty"`
-	Version string `json:"version,omitempty"`
-	Path    string `json:"path,omitempty"`
+	PublicNetwork bool   `json:"publicNetwork,omitempty"`
+	Origin        string `json:"origin,omitempty"`
+	Version       string `json:"version,omitempty"`
+	Path          string `json:"path,omitempty"`
 }
 
 func hostCommand(ctx context.Context, args []string, input io.Reader, output io.Writer) error {
@@ -67,11 +68,24 @@ func hostCommand(ctx context.Context, args []string, input io.Reader, output io.
 }
 
 func probePlatform(ctx context.Context, origin string) (hostReply, error) {
-	if err := private(ctx, origin); err != nil {
+	public, err := platformNetwork(ctx, origin)
+	if err != nil {
 		return hostReply{}, err
 	}
-	c := netpolicy.Client(8 * time.Second)
+	return probeAt(ctx, origin, public)
+}
+
+func probeAt(ctx context.Context, origin string, public bool) (hostReply, error) {
+	newClient := netpolicy.Client
+	if public {
+		newClient = netpolicy.PlatformClient
+	}
+	c := newClient(8 * time.Second)
 	defer c.CloseIdleConnections()
+	return readPlatform(ctx, origin, public, c)
+}
+
+func readPlatform(ctx context.Context, origin string, public bool, c *http.Client) (hostReply, error) {
 	read := func(path string, result any) bool {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, origin+path, nil)
 		if err != nil {
@@ -87,18 +101,22 @@ func probePlatform(ctx context.Context, origin string) (hostReply, error) {
 	}
 	var health struct{ Status string }
 	var info struct {
-		Version    string
-		Ready      bool
-		Demo       *bool
-		HasSession *bool
+		Version       string
+		PublicNetwork bool
+		Ready         bool
+		Demo          *bool
+		HasSession    *bool
 	}
 	if !read("/readyz", &health) || health.Status != "ready" {
-		return hostReply{}, errors.New("服务尚未就绪，请检查地址、内网连接和证书后重试")
+		return hostReply{}, errors.New("服务尚未就绪，请检查地址、网络连接和证书后重试")
 	}
 	if !read("/api/info", &info) || versionParts(info.Version) == nil || !info.Ready || info.Demo == nil || info.HasSession == nil {
 		return hostReply{}, errors.New("无法确认知衡服务，请填写平台根地址")
 	}
-	return hostReply{Origin: origin, Version: info.Version}, nil
+	if public && (!info.PublicNetwork || *info.Demo || !strings.HasPrefix(origin, "https://")) {
+		return hostReply{}, errors.New("服务端未开启生产环境公网访问")
+	}
+	return hostReply{Origin: origin, Version: info.Version, PublicNetwork: public}, nil
 }
 
 func serveHost(parent context.Context, cfg config.Config, input io.Reader, enc *json.Encoder) error {

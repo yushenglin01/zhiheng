@@ -47,6 +47,6 @@ test('浏览器本地预览 PDF 与纯文本，未确认时不允许发送', asy
   await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).last().click()
   await page.getByLabel('发给数字员工').fill('预览测试')
   await expect(page.getByLabel('发送问题')).toBeDisabled()
-  await page.getByLabel('同意本轮内网模型', { exact: false }).check()
+  await page.getByLabel('同意本轮模型', { exact: false }).check()
   await expect(page.getByLabel('发送问题')).toBeEnabled()
 })

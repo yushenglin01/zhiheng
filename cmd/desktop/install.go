@@ -54,7 +54,7 @@ Type=Application
 Version=1.0
 Name=知衡
 Name[en]=ZhiHeng
-Comment=内网数据工作台
+Comment=企业数据工作台
 Exec="%s"
 Icon=%s
 Terminal=false
@@ -127,7 +127,7 @@ func (p layout) install(origin string, binary []byte) error {
 }
 func (p layout) installVersion(origin string, binary []byte, version string) error {
 	if !validOrigin(origin) || len(binary) == 0 {
-		return errors.New("请输入内网 HTTPS 平台根地址，本机回环可使用 HTTP")
+		return errors.New("请输入 HTTPS 平台根地址，本机回环可使用 HTTP")
 	}
 	_, e := p.verified()
 	first := errors.Is(e, os.ErrNotExist)

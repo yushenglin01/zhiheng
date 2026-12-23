@@ -1,4 +1,6 @@
-# 内网部署与灾备手册
+# 部署与灾备手册
+
+以下网络边界按默认内网模式编写。面向外部用户时请按[公网部署与切换](public-network.md)配置入口、服务出口和回切流程。数据库备份、恢复和权限管理要求同样适用。
 
 本手册描述正式发版时的安装步骤。源码仓库不附带离线包。开发预览请看 [README](../README.md)。适用于知衡 ZhiHeng 1.4.0 离线包，单台 Linux amd64，默认空间可增设 8 个工作空间。执行目录为解压后的 `zhiheng-1.4.0-linux-amd64`。小节中的命令默认由对该安装目录与 Docker 有权限的专用运维人员执行。
 
@@ -33,6 +35,7 @@ sh scripts/init.sh production
 | --- | --- |
 | `COMPOSE_PROJECT_NAME` | 同一主机上每套安装都需唯一，数据卷归属与该值关联 |
 | `ZH_MODE` | production。演示为 demo，库首次建立后模式固定 |
+| `ZH_NETWORK_MODE` | 默认 `intranet`。生产环境设为 `public` 后，使用同机 HTTPS 代理接收公网请求，并允许已配置的加密服务连接公网 |
 | `ZH_BIND`、`ZH_PORT` | 保持 127.0.0.1，端口与代理上游一致 |
 | `ZH_PUBLIC_URL` | 浏览器实际访问的完整源，如 `https://bi.corp.example`。不带路径、参数或末尾斜线，非回环要求 HTTPS |
 | `ZH_BACK_PREFIX` | 默认 `172.29.237`，使用独立且不与企业网、其他容器、VPN 冲突的私网 /24 网段前三段，平台私有地址为该网段的 .10 |

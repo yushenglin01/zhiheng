@@ -50,9 +50,9 @@ func run() error {
 	update := flag.Bool("update", false, "从已授权的内网地址检查和安装签名更新")
 	checkUpdate := flag.Bool("check-updates", false, "检查签名更新，不安装")
 	version := flag.Bool("version", false, "显示版本")
-	install := flag.String("install", "", "为当前用户安装或更新，指定内网平台根地址")
+	install := flag.String("install", "", "为当前用户安装或更新，指定平台根地址")
 	page := flag.String("page", "home", "工作入口 home / ask / agents")
-	verify := flag.Bool("check", false, "检查已安装文件、浏览器、内网解析和平台就绪状态")
+	verify := flag.Bool("check", false, "检查已安装文件、浏览器、域名解析和平台就绪状态")
 	remove := flag.Bool("uninstall", false, "删除当前用户的程序和菜单项，保留浏览器配置")
 	flag.Parse()
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
@@ -132,27 +132,21 @@ func run() error {
 	}
 	ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
 	defer stop()
+	if e = check(ctx, m.Origin); e != nil {
+		return e
+	}
 	if *verify {
-		if e = check(ctx, m.Origin); e != nil {
-			return e
-		}
 		if e = p.setMode(*mode); e != nil {
 			return e
 		}
 		fmt.Println("安装文件、浏览器及平台就绪。")
 		return nil
 	}
-	if e = private(ctx, m.Origin); e != nil {
-		return e
-	}
 	args, e := p.arguments(m.Origin, *page)
 	if e != nil {
 		return e
 	}
 	if *mode != "" {
-		if e = check(ctx, m.Origin); e != nil {
-			return e
-		}
 		if e = p.setMode(*mode); e != nil {
 			return e
 		}

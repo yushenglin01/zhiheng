@@ -196,7 +196,7 @@ func (p PrivateTools) callPeer(ctx context.Context, d config.MCPDefinition, q To
 	if seconds < 1 || seconds > 45 {
 		seconds = 35
 	}
-	h := netpolicy.Client(time.Duration(seconds) * time.Second)
+	h := netpolicy.ServiceClient(time.Duration(seconds) * time.Second)
 	if p.client != nil {
 		h = p.client
 	}

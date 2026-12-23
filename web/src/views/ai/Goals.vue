@@ -162,7 +162,7 @@ async function submit() {
         </label>
         <label v-if="ws.can('ai:goal:discuss')" class="check">
           <input type="checkbox" v-model="draft.share" />
-          {{ ui('允许内网文本模型使用前一步摘要') }}
+          {{ ui('允许文本模型使用前一步摘要') }}
         </label>
       </div>
     </section>

@@ -246,7 +246,7 @@ if (process.env.ZH_TEST_SANDBOX === '1') {
     await iframe.getByLabel('输入问题').fill('帮我读一下')
     const send = iframe.getByRole('button', { name: '发送' })
     await expect(send).toBeDisabled()
-    await iframe.getByLabel(/同意内网处理/).check()
+    await iframe.getByLabel(/同意由授权服务处理/).check()
     await send.click()
     await expect(iframe.getByText('文件已读')).toBeVisible()
     const download = other.waitForEvent('download')

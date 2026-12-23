@@ -29,6 +29,7 @@ chmod 644 secrets/services.json
 cat >.env <<ENV
 COMPOSE_PROJECT_NAME=$project
 ZH_MODE=$mode
+ZH_NETWORK_MODE=intranet
 ZH_BIND=127.0.0.1
 ZH_PORT=8710
 ZH_PUBLIC_URL=http://127.0.0.1:8710

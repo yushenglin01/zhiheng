@@ -2,7 +2,7 @@
 
 const { session } = require('electron')
 const { isIP } = require('node:net')
-const { privateIP, sameService, partition } = require('./policy.cjs')
+const { serviceIP, sameService, partition } = require('./policy.cjs')
 
 const preferences = Object.freeze({
   contextIsolation: true,
@@ -31,20 +31,21 @@ function restrict(wc, allowed) {
   wc.on('will-redirect', guard)
 }
 
-async function serviceSession(selected, origin) {
+async function serviceSession(selected, origin, publicNetwork) {
   const ses = session.fromPartition(partition(selected))
   isolate(ses)
   await ses.setProxy({ mode: 'direct' })
   const hostname = new URL(origin).hostname.replace(/^\[|\]$/g, '')
-  async function isPrivate() {
-    if (isIP(hostname)) return privateIP(hostname)
+  async function permitted() {
+    if (publicNetwork && (selected.mode !== 'remote' || !origin.startsWith('https://'))) return false
+    if (isIP(hostname)) return serviceIP(hostname, publicNetwork)
     const { endpoints } = await ses.resolveHost(hostname)
-    return endpoints.length > 0 && endpoints.every((ep) => privateIP(ep.address))
+    return endpoints.length > 0 && endpoints.every((ep) => serviceIP(ep.address, publicNetwork))
   }
-  if (!(await isPrivate())) throw new Error('请使用内网地址。')
+  if (!(await permitted())) throw new Error('平台解析地址与连接模式不匹配。')
   ses.webRequest.onBeforeRequest((details, done) => {
     if (!sameService(details.url, origin, details.resourceType !== 'mainFrame')) return done({ cancel: true })
-    isPrivate().then(
+    permitted().then(
       (ok) => done({ cancel: !ok }),
       () => done({ cancel: true }),
     )
