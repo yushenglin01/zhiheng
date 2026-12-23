@@ -62,7 +62,7 @@ func TestManagedFiles(t *testing.T) {
 }
 func TestDesktopTargets(t *testing.T) {
 	p := isolated(t)
-	for _, url := range []string{"http://intra.example", "https://10.0.0.1/ask", "https://user@intranet", "javascript:alert(1)", "https://8.8.8.8", "--no-sandbox"} {
+	for _, url := range []string{"http://intra.example", "https://10.0.0.1/ask", "https://user@intranet", "javascript:alert(1)", "http://8.8.8.8", "https://169.254.169.254", "--no-sandbox"} {
 		if validOrigin(url) {
 			t.Fatalf("accepted %s", url)
 		}

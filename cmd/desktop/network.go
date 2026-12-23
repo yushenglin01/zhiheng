@@ -8,12 +8,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 	"zhiheng/internal/netpolicy"
 )
 
-func validOrigin(input string) bool { return netpolicy.Origin(input, true) }
+func validOrigin(input string) bool {
+	return netpolicy.Origin(input, true) || netpolicy.PublicOrigin(input)
+}
 
 func private(ctx context.Context, origin string) error {
 	public, err := platformNetwork(ctx, origin)
@@ -42,8 +43,8 @@ func platformNetwork(ctx context.Context, origin string) (bool, error) {
 			return false, errors.New("平台地址解析结果不受支持")
 		}
 	}
-	if public && !strings.Contains(u.Hostname(), ".") {
-		return false, errors.New("请使用完整的 HTTPS 平台域名")
+	if public && !netpolicy.PublicOrigin(origin) {
+		return false, errors.New("请使用完整的 HTTPS 平台域名或公网 IP")
 	}
 	return public, nil
 }

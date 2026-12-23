@@ -28,7 +28,7 @@ test('Public DNS requires a successful public probe and cannot switch to a priva
     assert(!serviceIP(ip, true), ip)
 })
 
-test('Only canonical domains or private IPs, with HTTP confined to loopback', () => {
+test('Only canonical domains or permitted IPs, with HTTP confined to loopback', () => {
   for (const address of [
     '127.1.2.3',
     '10.1.2.3',
@@ -61,6 +61,8 @@ test('Only canonical domains or private IPs, with HTTP confined to loopback', ()
     'http://127.0.0.1:8080',
     'http://[::1]:8888',
     'https://office.internal',
+    'https://8.8.8.8',
+    'https://[2606:4700:4700::1111]',
     'https://192.168.7.1',
     'https://[fd01::1]',
   ])
@@ -74,7 +76,8 @@ test('Only canonical domains or private IPs, with HTTP confined to loopback', ()
     'https://0x7f000001',
     'http://public',
     'http://10.0.0.2',
-    'https://8.8.8.8',
+    'http://8.8.8.8',
+    'https://169.254.169.254',
     'https://u@internal',
     'https://internal:443',
     'https://internal:0',

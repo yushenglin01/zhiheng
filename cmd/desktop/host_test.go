@@ -46,7 +46,13 @@ func TestPublicPlatformHandshake(t *testing.T) {
 }
 
 func TestDesktopProbe(t *testing.T) {
-	bad := []string{"https://8.8.8.8", "http://user@127.0.0.1", "http://127.0.0.1?auth=secret", "https://127.0.0.1/path"}
+	if public, err := platformNetwork(t.Context(), "https://8.8.8.8"); err != nil || !public {
+		t.Fatal("public IP must use the public handshake", err)
+	}
+	if private(t.Context(), "https://8.8.8.8") == nil {
+		t.Fatal("public IP accepted for desktop updates")
+	}
+	bad := []string{"http://8.8.8.8", "https://169.254.169.254", "http://user@127.0.0.1", "http://127.0.0.1?auth=secret", "https://127.0.0.1/path"}
 	for _, origin := range bad {
 		if _, err := probePlatform(t.Context(), origin); err == nil {
 			t.Fatal("accepted", origin)

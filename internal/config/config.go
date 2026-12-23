@@ -181,8 +181,8 @@ func Load() (Config, error) {
 	switch env("NETWORK_MODE", "intranet") {
 	case "intranet":
 	case "public":
-		if c.Demo || !netpolicy.Origin(c.PublicURL, false) || net.ParseIP(host.Hostname()) != nil || !strings.Contains(host.Hostname(), ".") {
-			return c, errors.New("public networking requires production mode and a canonical HTTPS domain in ZH_PUBLIC_URL")
+		if c.Demo || !netpolicy.PublicOrigin(c.PublicURL) {
+			return c, errors.New("public networking requires production mode and an HTTPS domain or public IP in ZH_PUBLIC_URL")
 		}
 		c.PublicNetwork = true
 	default:

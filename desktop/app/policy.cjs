@@ -57,7 +57,7 @@ function originOf(input) {
   if (url.origin !== raw.toLowerCase() || url.port === '0') return null
   const host = url.hostname.replace(/^\[|\]$/g, '')
   if (isIP(host)) {
-    if (!privateIP(host)) return null
+    if (!privateIP(host) && !serviceIP(host, true)) return null
   } else if (
     host.length > 253 ||
     !host.split('.').every((part) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(part))

@@ -12,6 +12,16 @@ var portalHost = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
 // Origin accepts only canonical web origins. DNS must be resolved separately.
 func Origin(input string, loopbackHTTP bool) bool {
+	return validOrigin(input, loopbackHTTP, false)
+}
+
+// PublicOrigin accepts HTTPS domains and canonical, globally routable IPs.
+// Keep this separate from the private portal and desktop update policies.
+func PublicOrigin(input string) bool {
+	return validOrigin(input, false, true)
+}
+
+func validOrigin(input string, loopbackHTTP, public bool) bool {
 	u, e := url.Parse(input)
 	if e != nil || u.Host == "" || u.User != nil || input != u.Scheme+"://"+u.Host || strings.HasSuffix(u.Host, ":") || len(u.Hostname()) > 253 {
 		return false
@@ -19,12 +29,15 @@ func Origin(input string, loopbackHTTP bool) bool {
 	name := u.Hostname()
 	loop := name == "localhost"
 	if ip, e := netip.ParseAddr(name); e == nil {
-		if !Allowed(ip) || ip.String() != name {
+		if ip.String() != name || public && (!PublicAddress(ip) || ip.Is4In6()) || !public && !Allowed(ip) {
+			return false
+		}
+		if public && ip.Is4() && strings.HasPrefix(u.Host, "[") {
 			return false
 		}
 		loop = ip.IsLoopback()
 	} else {
-		if strings.ContainsAny(u.Host, "[]") {
+		if strings.ContainsAny(u.Host, "[]") || public && !strings.Contains(name, ".") {
 			return false
 		}
 		for _, part := range strings.Split(name, ".") {

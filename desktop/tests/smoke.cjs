@@ -56,7 +56,7 @@ async function main() {
     await expect(page.getByRole('heading')).toHaveText('连接工作台')
     assert.equal(await page.evaluate(() => typeof window.require), 'undefined')
     for (const invalid of [
-      'https://8.8.8.8',
+      'http://8.8.8.8',
       'http://intranet',
       'https://u:p@example.test',
       'https://127.0.0.1/path',

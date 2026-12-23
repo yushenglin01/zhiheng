@@ -27,7 +27,7 @@ make preview
 
 ## 部署到外网服务器
 
-在 Linux amd64 上使用独立的生产安装。首次初始化用 `sh scripts/init.sh production`，已有生产环境直接编辑安装目录的 `.env`。设置 `ZH_NETWORK_MODE=public`、`ZH_PUBLIC_URL=https://你的域名`，保留 `ZH_BIND=127.0.0.1`。按[公网部署说明](docs/public-network.md)配置同机 HTTPS 代理，再运行 `sh scripts/start.sh`。切回内网用 `ZH_NETWORK_MODE=intranet`。请勿将免密预览转发到公网。
+在 Linux amd64 上使用独立的生产安装。首次初始化用 `sh scripts/init.sh production`，已有生产环境直接编辑安装目录的 `.env`。设置 `ZH_NETWORK_MODE=public`，将 `ZH_PUBLIC_URL` 设为使用完整域名或公网 IP 的 HTTPS 根地址，保留 `ZH_BIND=127.0.0.1`。按[公网部署说明](docs/public-network.md)配置同机 HTTPS 代理，再运行 `sh scripts/start.sh`。切回内网用 `ZH_NETWORK_MODE=intranet`。请勿将免密预览转发到公网。
 
 ## 查看独立预览
 
