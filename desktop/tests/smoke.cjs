@@ -1,7 +1,7 @@
 'use strict'
 
 const { execFileSync } = require('node:child_process')
-const { launch, defaultExecutable } = require('./driver.cjs')
+const { launch, defaultExecutable, privateConnection } = require('./driver.cjs')
 const { expect } = require('../../web/node_modules/@playwright/test')
 const assert = require('node:assert/strict')
 const http = require('node:http')
@@ -51,6 +51,7 @@ async function main() {
   }
   let app, page
   try {
+    privateConnection(dir)
     ;[app, page] = await launchPicker()
     await expect(page.getByRole('heading')).toHaveText('连接工作台')
     assert.equal(await page.evaluate(() => typeof window.require), 'undefined')

@@ -1,11 +1,35 @@
 'use strict'
 const { chromium } = require('../../web/node_modules/playwright')
-const { spawn } = require('node:child_process')
+const { spawn, execFileSync } = require('node:child_process')
 const { join, resolve } = require('node:path')
-const { mkdtempSync, readFileSync } = require('node:fs')
+const { mkdtempSync, mkdirSync, readFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { once } = require('node:events')
 const { setTimeout: delay } = require('node:timers/promises')
+
+// An elevated Windows runner's temp directory may be owned by Administrators
+// and inherit grants for other users. Create a private test profile explicitly.
+function privateConnection(dir) {
+  const folder = join(dir, 'connection')
+  mkdirSync(folder, { mode: 0o700 })
+  if (process.platform === 'win32') {
+    const script = `
+      $ErrorActionPreference = 'Stop'
+      $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+      $acl = [Security.AccessControl.DirectorySecurity]::new()
+      $acl.SetOwner($sid)
+      $acl.SetAccessRuleProtection($true, $false)
+      $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+        $sid, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+      Set-Acl -LiteralPath $env:ZH_TEST_PROFILE -AclObject $acl
+    `
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      env: { ...process.env, ZH_TEST_PROFILE: folder },
+      timeout: 15000,
+    })
+  }
+  return folder
+}
 
 function defaultExecutable() {
   const dist = resolve(__dirname, '../dist/package')
@@ -100,4 +124,4 @@ async function launch({
     throw err
   }
 }
-module.exports = { launch, defaultExecutable }
+module.exports = { launch, defaultExecutable, privateConnection }

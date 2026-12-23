@@ -1,10 +1,10 @@
 'use strict'
 // Exercise the native parent/child lifecycle against a disposable PostgreSQL.
 // Only Rill's authenticated ping endpoint is substituted for this check.
-const { launch } = require('./driver.cjs')
+const { launch, privateConnection } = require('./driver.cjs')
 const { execFileSync } = require('node:child_process')
 const { randomBytes, randomUUID } = require('node:crypto')
-const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs')
+const { mkdtempSync, writeFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 const { once } = require('node:events')
@@ -85,8 +85,7 @@ async function main() {
     await once(reserve, 'listening')
     const privatePort = reserve.address().port
     reserve.close()
-    const folder = join(dir, 'connection')
-    mkdirSync(folder, { mode: 0o700 })
+    const folder = privateConnection(dir)
     const config = {
       publicPort: 0,
       privatePort,

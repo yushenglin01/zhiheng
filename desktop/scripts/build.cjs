@@ -4,7 +4,7 @@ const { Resvg } = require('@resvg/resvg-js')
 const { createHash } = require('node:crypto')
 const { execFileSync } = require('node:child_process')
 const { mkdirSync, writeFileSync, readFileSync, copyFileSync, statSync, existsSync } = require('node:fs')
-const { join, resolve, basename } = require('node:path')
+const { join, resolve, basename, dirname } = require('node:path')
 const meta = require('../package.json')
 
 const project = resolve(__dirname, '..')
@@ -23,7 +23,23 @@ const targets = args.length
         : 'darwin-' + (process.arch === 'arm64' ? 'arm64' : 'amd64'),
     ]
 const electronVersion = meta.devDependencies.electron
+const nsisVersion = '1.2.1'
 const checksum = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
+
+async function useNativeNsis() {
+  // The .cmd wrapper re-parses quoted version strings and Unicode paths.
+  // Resolve the pinned bundle, then let builder pass argv directly to its EXE.
+  const { getMakeNsisPath } = require('app-builder-lib/out/toolsets/windows')
+  const compiler = await getMakeNsisPath(nsisVersion)
+  if (basename(compiler.path).toLowerCase() === 'makensis.cmd') {
+    const dir = join(dirname(compiler.path), 'windows')
+    process.env.ELECTRON_BUILDER_NSIS_DIR = dir
+    process.env.ELECTRON_BUILDER_NSIS_RESOURCES_DIR ||= dir
+  }
+  const native = await getMakeNsisPath(nsisVersion)
+  if (basename(native.path).toLowerCase() !== 'makensis.exe' || !statSync(native.path).isFile())
+    throw new Error('未找到 Windows 原生 NSIS 编译器')
+}
 
 function createIcons() {
   mkdirSync(assets, { recursive: true })
@@ -135,7 +151,12 @@ async function pack(target) {
       language: '2052',
       runAfterFinish: false,
     },
-    toolsets: { nsis: '1.2.1' },
+    toolsets: { nsis: nsisVersion },
+  }
+  if (!mac && !dirOnly && process.platform === 'win32') {
+    await useNativeNsis()
+    // This installer is per-user and never requests elevation.
+    config.nsis.packElevateHelper = false
   }
   const kinds = dirOnly ? ['dir'] : mac ? ['dmg', 'zip'] : ['nsis', 'zip']
   const files = await build({
@@ -170,4 +191,6 @@ async function main() {
 main().catch((err) => {
   console.error(err)
   process.exitCode = 1
+  // Keep the failure status even when a packaging subprocess exits later.
+  process.on('exit', () => (process.exitCode = 1))
 })

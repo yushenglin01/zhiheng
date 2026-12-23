@@ -117,22 +117,29 @@ async function run() {
 
       const downloads = join(out, 'downloads')
       fs.mkdirSync(downloads, { recursive: true })
-      await cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads })
+      // Chromium can replace a file with the same name. Always observe the
+      // new download in an empty directory so a replay cannot reuse old data.
+      const current = fs.mkdtempSync(join(app.dir, 'exports-'))
+      await cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: current })
       for (const [name, ext] of [
         ['Word', 'docx'],
         ['PowerPoint', 'pptx'],
         ['PDF', 'pdf'],
         ['Markdown', 'md'],
       ]) {
-        const prior = new Set(fs.readdirSync(downloads))
         await delivery.getByRole('button', { name, exact: true }).click()
         let file
         for (let i = 0; i < 125 && !file; i++) {
-          file = fs.readdirSync(downloads).find((f) => !prior.has(f) && f.endsWith('.' + ext))
+          file = fs.readdirSync(current).find((f) => f.endsWith('.' + ext))
           if (!file) await delay(100)
         }
-        assert(file)
-        console.log('已导出', ext, fs.statSync(join(downloads, file)).size)
+        assert(file, '未收到 ' + name + ' 文件')
+        const bytes = fs.readFileSync(join(current, file))
+        if (ext === 'md') assert(/93(?:\.0+)?\s*[%％]/.test(bytes.toString()))
+        else if (ext === 'pdf') assert.equal(bytes.subarray(0, 5).toString(), '%PDF-')
+        else assert.equal(bytes.subarray(0, 4).toString(), 'PK\x03\x04')
+        fs.copyFileSync(join(current, file), join(downloads, file))
+        console.log('已导出', ext, bytes.length)
       }
     }
   } finally {
