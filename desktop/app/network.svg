@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 360" fill="none">
+  <defs>
+    <pattern id="dots" width="32" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r=".9" fill="#bac4f5"/><circle cx="18" cy="11" r=".9" fill="#bac4f5"/>
+    </pattern>
+    <linearGradient id="edge"><stop stop-color="#b9c4ff"/><stop offset=".5" stop-color="#8f9aed"/><stop offset=".5" stop-color="#7a86e6"/><stop offset="1" stop-color="#a6afff"/></linearGradient>
+    <linearGradient id="paint" x2=".78" y2=".82"><stop stop-color="#8c95ff"/><stop offset=".63" stop-color="#5b60ef"/><stop offset="1" stop-color="#4448d3"/></linearGradient>
+    <linearGradient id="rim"><stop stop-color="#777ffa"/><stop offset=".51" stop-color="#5157de"/><stop offset=".51" stop-color="#393eb9"/><stop offset="1" stop-color="#6771ef"/></linearGradient>
+    <linearGradient id="pale" x2=".3" y2=".9"><stop stop-color="white"/><stop offset="1" stop-color="#e2e7ff"/></linearGradient>
+    <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#a0f4e9"/><stop offset="1" stop-color="#2fc2b4"/></linearGradient>
+    <radialGradient id="fade"><stop offset=".35" stop-color="white"/><stop offset="1"/></radialGradient>
+    <mask id="grid"><ellipse cx="202" cy="186" rx="231" ry="182" fill="url(#fade)"/></mask>
+    <filter id="blur" width="170%" height="190%" x="-35%" y="-45%"><feGaussianBlur stdDeviation="11"/></filter>
+    <path id="top" d="M-74-7-13-41Q0-48 13-41L74-7Q87 0 74 7L13 41Q0 48-13 41L-74 7Q-87 0-74-7Z"/>
+    <path id="side" d="M-80.5 0v11q0 4 6.5 7l61 34q13 7 26 0l61-34q6.5-3 6.5-7V0Z"/>
+    <g id="base"><use href="#side" fill="url(#edge)"/><use href="#top" fill="url(#pale)" stroke="white" stroke-width="1.5"/></g>
+    <g id="station">
+      <ellipse cy="16" rx="34" ry="11" fill="#707adc" opacity=".3" filter="url(#blur)"/>
+      <use href="#base" transform="scale(.43 .49)"/>
+      <use href="#top" transform="translate(0 -5) scale(.32 .38)" fill="white" stroke="#cbd3ff" stroke-width="2.6"/>
+    </g>
+  </defs>
+  <rect width="400" height="360" fill="url(#dots)" mask="url(#grid)"/>
+  <g stroke="#a9b5f0" stroke-width="1.6" stroke-linejoin="round">
+    <path d="M-10 185 80 135 200 200 322 131 421 184M-21 222 105 290 205 232 306 289 430 220M70 137 204 63 326 132" stroke-dasharray="5 6"/>
+    <path d="M77 132 77 193Q77 202 86 207L192 268Q200 273 208 268L316 207Q324 202 324 192L324 129" stroke="#fff" stroke-width="5"/>
+    <path d="M77 132 77 193Q77 202 86 207L192 268Q200 273 208 268L316 207Q324 202 324 192L324 129"/>
+    <path d="M200 67V112M200 232V302"/>
+  </g>
+  <g fill="#7e8cf0" stroke="white" stroke-width="1.7">
+    <circle cx="77" cy="181" r="4.7"/><circle cx="125" cy="229" r="4"/><circle cx="282" cy="226" r="4.6"/>
+    <circle cx="324" cy="172" r="5" fill="#29bfb1"/><circle cx="200" cy="269" r="5" fill="#29bfb1"/>
+  </g>
+  <g transform="translate(200 63)">
+    <use href="#station"/>
+    <g transform="matrix(.9 .5 -.9 .5 0 -5)" stroke="#7078ed" stroke-width="2.5" stroke-linecap="round"><path d="M-8-5H8M-8 0H8M-8 5H3"/></g>
+  </g>
+  <g transform="translate(77 133)">
+    <use href="#station"/>
+    <path d="M-12-7v-17l6-3 6 3v17l-6 4Z" fill="#8a94ff"/><path d="M-12-24-6-20 0-24-6-27Z" fill="#c5cdff"/>
+    <path d="M1-6v-29l6-3 6 3v29l-6 3Z" fill="#5963e9"/><path d="M1-35 7-31 13-35 7-38Z" fill="#afbaff"/>
+  </g>
+  <g transform="translate(324 134)">
+    <use href="#station"/>
+    <path d="M-13-25V-8C-13 1 13 1 13-8V-25" fill="url(#sea)"/><ellipse cy="-25" rx="13" ry="7" fill="#8be8dd" stroke="white" stroke-width="1.5"/><path d="M-13-16C-13-7 13-7 13-16" stroke="white" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(200 169)">
+    <use href="#top" y="55" fill="#4755c7" opacity=".28" filter="url(#blur)"/>
+    <use href="#base" y="31"/><use href="#base" y="12"/>
+    <use href="#side" y="-13" fill="url(#rim)"/><use href="#top" y="-13" fill="url(#paint)" stroke="#b2bbff" stroke-width="1.35"/>
+    <g transform="matrix(1.25 .67 -1.25 .67 0 -13)">
+      <path d="M-19-17H18L12-9H-25ZM-12 9h36l-6 8h-37Z" fill="#fff"/>
+      <path d="M2-10H13L-3 10H-14Z" fill="#e3e7ff"/>
+      <circle cx="16" cy="0" r="4.4" fill="#56e9d8"/>
+    </g>
+  </g>
+  <g transform="translate(200 302)">
+    <use href="#station"/>
+    <g transform="matrix(.9 .5 -.9 .5 0 -4)" fill="#6a74ea"><circle cx="-9" r="3"/><circle r="3"/><circle cx="9" r="3" fill="#31bba9"/></g>
+  </g>
+</svg>

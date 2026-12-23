@@ -1,3 +1,5 @@
+//go:build !windows
+
 package main
 
 import (
@@ -7,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -247,6 +250,44 @@ func TestDesktopLocalWithPostgres(t *testing.T) {
 	}
 	if strings.TrimSpace(runner("psql", "-AtX", "-d", "zhiheng_desktop", "-c", "SELECT count(*) FROM users WHERE login='admin'")) != "1" {
 		t.Fatal("local admin missing")
+	}
+	// Run the GUI host handshake against the same disposable, now idle DB.
+	cfg.PublicPort = 0
+	data, _ = json.Marshal(cfg)
+	if e = os.WriteFile(filepath.Join(p.profiles, "local.json"), data, 0600); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = p.localConfig(); e == nil {
+		t.Fatal("Linux launcher needs an explicit public port")
+	}
+	in, control := io.Pipe()
+	reply, handshake := io.Pipe()
+	defer control.Close()
+	defer reply.Close()
+	exit := make(chan error, 1)
+	go func() {
+		hostErr := hostCommand(ctx, []string{"serve", p.profiles}, in, handshake)
+		_ = handshake.CloseWithError(hostErr)
+		exit <- hostErr
+	}()
+	var ready hostReply
+	if e = json.NewDecoder(reply).Decode(&ready); e != nil || !strings.HasPrefix(ready.Origin, "http://127.0.0.1:") || ready.Version != config.Version {
+		t.Fatal("desktop host handshake failed", ready, e)
+	}
+	if _, e = probePlatform(ctx, ready.Origin); e != nil {
+		t.Fatal(e)
+	}
+	_ = control.Close()
+	select {
+	case e = <-exit:
+		if e != nil {
+			t.Fatal(e)
+		}
+	case <-ctx.Done():
+		t.Fatal("desktop host did not release the service")
+	}
+	if check(ctx, ready.Origin) == nil {
+		t.Fatal("orphaned local service after parent EOF")
 	}
 	runner(p.bin, "--mode", "remote", "--check")
 	if mode, e := p.mode(""); e != nil || mode != "remote" {

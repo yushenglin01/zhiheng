@@ -12,6 +12,7 @@ import (
 	"zhiheng/internal/access"
 	"zhiheng/internal/agent"
 	"zhiheng/internal/core"
+	"zhiheng/internal/office"
 	"zhiheng/internal/planning"
 	"zhiheng/internal/store"
 )
@@ -215,7 +216,11 @@ func (a *App) stageAssignment(tx *gorm.DB, u core.Actor, b *board, s *workStep) 
 	}
 	d.Delegation = b.code()
 	d.PlanRole = s.PlanRole
-	if b.Planning != nil && s.PlanRole != "" && s.PlanRole != "action" && triggerStamp(d) != b.Planning.LeadStamp {
+	if b.Planning != nil && b.Planning.Crew != nil && s.PlanRole != "" {
+		if !b.Planning.Crew.matches(cfg) {
+			return d, core.Fail(409, "自主协作的岗位、模型或工具已变更，请重新组队")
+		}
+	} else if b.Planning != nil && s.PlanRole != "" && s.PlanRole != "action" && triggerStamp(d) != b.Planning.LeadStamp {
 		return d, core.Conflict
 	}
 	stamp := tokenHash(core.JSON([]any{flowStamp(d), idValue(d.ReleaseID), d.ToolRevision, d.ToolArguments}))
@@ -236,6 +241,10 @@ func (a *App) stageAssignment(tx *gorm.DB, u core.Actor, b *board, s *workStep) 
 	return d, nil
 }
 func (a *App) addSteps(tx *gorm.DB, u core.Actor, b *board, tasks []workOrder) error {
+	return a.checkSteps(tx, u, b, tasks, false)
+}
+
+func (a *App) checkSteps(tx *gorm.DB, u core.Actor, b *board, tasks []workOrder, draft bool) error {
 	if len(tasks) < 1 || len(b.Steps)+len(tasks) > 48 {
 		return core.Bad("每个任务板最多 48 项，请适当拆分")
 	}
@@ -244,6 +253,22 @@ func (a *App) addSteps(tx *gorm.DB, u core.Actor, b *board, tasks []workOrder) e
 			return e
 		}
 		s := workStep{Task: v, State: "waiting"}
+		// The planner returns the form before the user can fill its fields.
+		// Only this read-only draft may leave required action arguments blank.
+		if draft && len(v.Arguments) == 0 && !v.Consult {
+			user, e := delegatedIdentity(u, v.AgentID, b.code())
+			if e != nil {
+				return e
+			}
+			cfg, _, e := a.resolveEmployee(tx, user, v.AgentID, v.SkillID)
+			if e != nil {
+				return e
+			}
+			if cfg.MCP.Extension.IsAction() {
+				b.Steps = append(b.Steps, s)
+				continue
+			}
+		}
 		if b.Policy != nil {
 			s.Hint = b.Policy.Checks[len(b.Steps)].Hint()
 		}
@@ -297,7 +322,7 @@ func (a *App) readBoard(kind string) endpoint {
 		}
 		answers := map[int]aiAnswer{}
 		for i, s := range b.Steps {
-			if s.PlanRole == "decision" || s.JobID <= 0 || s.State != "accepted" && s.State != "inspect" {
+			if s.PlanRole == "decision" || s.PlanRole == "staff" || s.PlanRole == "dispatch" || s.JobID <= 0 || s.State != "accepted" && s.State != "inspect" {
 				continue
 			}
 			d, ans, e := a.boardAnswer(r.Ctx(), r.DB, r.Actor, b.ID, s.JobID)
@@ -311,6 +336,12 @@ func (a *App) readBoard(kind string) endpoint {
 				if _, e := a.discussionContext(r.Ctx(), r.DB, r.Actor, d); e != nil {
 					return nil, e
 				}
+			}
+			if s.PlanRole == "review" {
+				ans.Text = reviewText(ans.Text)
+			}
+			if s.PlanRole == "draft" && b.Planning != nil && b.Planning.Crew != nil {
+				ans.Brief = office.BriefBlocks(ans.Text)
 			}
 			answers[i+1] = ans
 		}
@@ -409,6 +440,20 @@ func (a *App) discussionContext(ctx context.Context, db *gorm.DB, u core.Actor, 
 		if ans.Evidence != nil {
 			for _, h := range ans.Evidence.Items[:min(len(ans.Evidence.Items), 2)] {
 				text += "\n" + h.Title + "  " + agent.Clip(h.Content, 300)
+			}
+		}
+		if d.Delegation == "ai:team:run" && d.PlanRole != "" {
+			switch prior.PlanRole {
+			case "draft":
+				return "交付稿 · " + prior.AgentName + "\n" + agent.Clip(text, 1600), nil
+			case "review":
+				return "独立复核意见 · " + reviewText(text), nil
+			case "action":
+				label := strings.Split(prior.AgentName, " · ")[0]
+				if prior.Kind == "tool" {
+					label += "（工具已审批并执行，以下为真实输出摘要）"
+				}
+				return fmt.Sprintf("已执行 · %s · 运行编号 #%d\n%s", label, prior.ID, agent.Clip(text, 900)), nil
 			}
 		}
 		return prior.AgentName + "  " + agent.Clip(text, 900), nil

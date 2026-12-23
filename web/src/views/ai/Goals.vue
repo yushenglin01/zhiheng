@@ -102,7 +102,9 @@ async function submit() {
       tasks: p.tasks.map((t, i) => ({
         ...t,
         consult: p.share && !!t.consult,
-        arguments: skill(t)?.params ? toolArguments(skill(t)?.params, args.value[i]) : undefined,
+        arguments: skill(t)?.params
+          ? toolArguments(skill(t)?.params, args.value[i], skill(t)?.extension)
+          : undefined,
       })),
     })
     go(b.id)
@@ -210,7 +212,12 @@ async function submit() {
           <input v-model.trim="t.question" maxlength="1600" />
         </label>
       </div>
-      <ToolFields v-if="skill(t)?.params" :params="skill(t)!.params!" v-model="args[i]" />
+      <ToolFields
+        v-if="skill(t)?.params"
+        :params="skill(t)!.params!"
+        :extension="skill(t)?.extension"
+        v-model="args[i]"
+      />
       <label class="check" v-if="i && draft.share && skill(t)?.kind === 'chat'">
         <input v-model="t.consult" type="checkbox" />
         {{ ui('使用前一步已验收摘要') }}

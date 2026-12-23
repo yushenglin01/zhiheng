@@ -34,6 +34,7 @@ func (s Services) ForSpace(id int64) Services {
 	}
 	p := s.Spaces[strconv.FormatInt(id, 10)]
 	s.Spaces = nil
+	s.ToolWorker = ToolWorker{}
 	if !p.Langfuse {
 		s.Langfuse = Langfuse{}
 	}
@@ -57,6 +58,11 @@ func (s Services) ForSpace(id int64) Services {
 	s.Targets = allowedSubset(s.Targets, p.Databases)
 	s.Databases = nil
 	s.Extensions = allowedSubset(s.Extensions, p.Extensions)
+	for k, ext := range s.Extensions {
+		if ext.IsAction() {
+			delete(s.Extensions, k)
+		}
+	}
 	s.RuntimeVersions = allowedSubset(s.RuntimeVersions, p.Extensions)
 	s.ToolCredentials = allowedSubset(s.ToolCredentials, p.MCP)
 	s.MCP = allowedSubset(s.MCP, p.MCP)

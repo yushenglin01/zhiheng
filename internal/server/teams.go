@@ -20,10 +20,13 @@ func (a *App) teamRoutes(api *gin.RouterGroup) {
 		f                  endpoint
 	}{
 		{"GET", "/teams", "view", a.teams}, {"POST", "/teams", "manage", a.saveTeam},
+		{"GET", "/teams/autonomous", "manage", a.autonomousOptions},
+		{"POST", "/teams/autonomous", "manage", a.startAutonomous},
 		{"PUT", "/teams/:id", "manage", a.saveTeam}, {"DELETE", "/teams/:id", "manage", a.archiveTeam},
 		{"POST", "/teams/:id/plan", "run", a.planTeam}, {"POST", "/teams/:id/start", "run", a.startTeam},
 		{"GET", "/team-runs", "view", a.listBoards("team")}, {"GET", "/team-runs/:id", "view", a.readBoard("team")},
 		{"GET", "/team-runs/:id/member", "view", a.memberHistory},
+		{"GET", "/team-runs/:id/delivery", "view", a.exportCrewDelivery},
 		{"POST", "/team-runs/:id/action", "run", a.boardAction("team")},
 	} {
 		g.Handle(r.method, r.path, a.wrap("ai:team:"+r.code, r.f))
@@ -75,7 +78,7 @@ func (t teamConfig) allowed(u core.Actor, code string) bool {
 }
 func (a *App) teams(r *request) (any, error) {
 	var all []team
-	if e := r.DB.Where("NOT archived").Order("id DESC").Find(&all).Error; e != nil {
+	if e := formedTeams(r.DB).Where("NOT archived").Order("id DESC").Find(&all).Error; e != nil {
 		return nil, e
 	}
 	out := []team{}
@@ -88,6 +91,14 @@ func (a *App) teams(r *request) (any, error) {
 		out = append(out, t)
 	}
 	return out, nil
+}
+
+// A crew is reserved from the first controller job until the roster is
+// published. Never let a concurrent manual run bind to the two starter seats
+// and immediately become stale when the controller adds specialists.
+func formedTeams(db *gorm.DB) *gorm.DB {
+	return db.Where(`NOT EXISTS (SELECT 1 FROM ai_boards b WHERE b.team_id=ai_teams.id
+		AND b.next_at IS NOT NULL AND b.planning->>'runtime'='crew' AND b.planning->>'phase'='staff')`)
 }
 func lockedTeam(tx *gorm.DB, r *request, rev int64) (team, error) {
 	var t team
@@ -232,6 +243,13 @@ func (p teamRequest) check() error {
 	return nil
 }
 func (a *App) teamPlan(tx *gorm.DB, u core.Actor, t team, p teamRequest) ([]workOrder, error) {
+	var count int64
+	if err := formedTeams(tx).Model(&team{}).Where("id=?", t.ID).Count(&count).Error; err != nil {
+		return nil, err
+	}
+	if count != 1 {
+		return nil, core.Fail(409, "主管正在组建团队，请稍后刷新")
+	}
 	if p.Share && !t.Config.allowed(u, "ai:team:discuss") {
 		return nil, core.Denied
 	}
@@ -277,7 +295,7 @@ func (a *App) planTeam(r *request) (any, error) {
 		return nil, e
 	}
 	b := teamBoard(r, t, p)
-	if e = a.addSteps(r.DB, r.Actor, &b, tasks); e != nil {
+	if e = a.checkSteps(r.DB, r.Actor, &b, tasks, len(p.Tasks) == 0); e != nil {
 		return nil, e
 	}
 	return tasks, nil

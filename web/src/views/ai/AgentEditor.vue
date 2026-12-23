@@ -338,7 +338,7 @@ async function save() {
           </label>
         </div>
         <small v-if="modes.includes('tool')">
-          {{ ui('工具每次调用均须审批。问题将直接发给只读工具，不经大模型。') }}
+          {{ ui('工具调用须经审批。执行时使用获批的参数，不经大模型。') }}
         </small>
         <small class="row">
           <ShieldCheck />

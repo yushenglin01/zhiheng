@@ -12,6 +12,7 @@ import (
 )
 
 func (a *App) marketRoutes(g *gin.RouterGroup) {
+	a.publicMarketRoutes(g)
 	g.GET("/skill-assets/:ref", a.wrap("ai:skill:view", a.assetDownload))
 	g.GET("/market", a.wrap("ai:skill:view", a.market))
 	g.GET("/market/:id", a.wrap("ai:skill:view", a.viewOffer))

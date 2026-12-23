@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { ui } from '../../i18n'
 
-import type { ToolParam } from '../../ai'
-defineProps<{ params: Record<string, ToolParam> }>()
+import type { ToolParam, ExtensionInfo } from '../../ai'
+import { isAction } from '../../toolFields'
+import ActionFields from './ActionFields.vue'
+defineProps<{ params: Record<string, ToolParam>; extension?: ExtensionInfo }>()
 const values = defineModel<Record<string, string>>({ required: true })
 function update(k: string, event: Event) {
   values.value = { ...values.value, [k]: (event.target as HTMLInputElement).value }
 }
 </script>
 <template>
-  <div class="tool-fields">
+  <ActionFields v-if="extension && isAction(extension)" :extension="extension" v-model="values" />
+  <div v-else class="tool-fields">
     <label v-for="(p, k) in params" :key="k">
       <span>{{ p.label || k }} {{ p.required ? '*' : '' }}</span>
       <select

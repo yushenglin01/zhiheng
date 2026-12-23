@@ -181,7 +181,9 @@ func (a *App) spaceBoards(r *request) (any, error) {
 			ID   int64
 			Dept string
 			Role string
-		}) bool { return x.ID == b.OwnerID })
+		}) bool {
+			return x.ID == b.OwnerID
+		})
 		if i < 0 || !canInspectBoard(r.Actor, b, users[i].Dept, users[i].Role) {
 			continue
 		}

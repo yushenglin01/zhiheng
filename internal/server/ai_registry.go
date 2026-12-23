@@ -89,6 +89,8 @@ func (a *App) aiRoutes(api *gin.RouterGroup) {
 	group.POST("/agents/:id/skill-guide", a.wrap(guideCode, a.guideSkill))
 	a.studioRoutes(group)
 	a.marketRoutes(group)
+	a.projectRoutes(group)
+	a.growthRoutes(group)
 	a.skillMaintenanceRoutes(group)
 	a.costRoutes(group)
 	a.threadRoutes(group)
@@ -408,7 +410,7 @@ func validateSkill(p *skill) error {
 	}
 	if p.Kind == "tool" {
 		if idValue(p.ToolID) <= 0 || p.Template != "{{question}}" {
-			return core.Bad("工具技能须绑定已登记的只读工具并使用原始提问")
+			return core.Bad("工具技能须绑定已登记的工具并使用原始提问")
 		}
 	} else if p.ToolID != nil {
 		return core.Bad("仅工具技能可绑定工具")
@@ -519,7 +521,7 @@ func (a *App) configFor(tx *gorm.DB, p assistant, selected int64) (workerConfig,
 		}
 
 		c.MCP = a.services().MCP[c.Tool.Service]
-		if !c.MCP.Tools[c.Tool.Remote].ReadOnly {
+		if !c.MCP.Tools[c.Tool.Remote].ReadOnly && !c.MCP.Extension.IsAction() {
 			return c, core.Denied
 		}
 		if e := a.bindSecret(tx, &c); e != nil {
@@ -785,6 +787,10 @@ func (a *App) employeeChoices(r *request, delegation string) (any, error) {
 				option.Discovery = service.Discovery
 				if service.Extension != nil {
 					option.Run = service.Extension.Allows(actor)
+					if service.Extension.IsAction() {
+						option.Guide = false
+						option.Run = option.Run && agentAllowed(who, p.ID, service.Extension.Permission())
+					}
 					option.Available = option.Run
 					if option.Run {
 						option.Extension = extInfo(service.Extension)

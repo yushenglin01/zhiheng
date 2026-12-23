@@ -1,11 +1,17 @@
 SHELL := /bin/sh
 .DEFAULT_GOAL := help
-.PHONY: verify-dev office-test qa-check content-test desktop desktop-test extension-test developer-test workspace-test plan-test goal-test trigger-test team-test program-test database-test wiki-test thread-test library-test help deps ui fmt lint test build images release qa acceptance browser qa-stop questions load-test contracts restore-test smoke-release verify-source access-test upgrade-test ai-test studio-test flow-test knowledge-test preview preview-stop
+.PHONY: desktop-deps desktop-app desktop-all desktop-smoke codex-demo codex-demo-stop verify-dev office-test qa-check content-test desktop desktop-test extension-test developer-test workspace-test plan-test goal-test trigger-test team-test program-test database-test wiki-test thread-test library-test help deps ui fmt lint test build images release qa acceptance browser qa-stop questions load-test contracts restore-test smoke-release verify-source access-test upgrade-test ai-test studio-test flow-test knowledge-test preview preview-stop
 help:
 	@printf '%s\n' 'make deps     Download pinned development dependencies' \
 	 'make test     Go vet/race, ESLint, typecheck and UI tests' \
 	 'make desktop  Build the Linux amd64 desktop installer only' \
 	 'make desktop-test  Exercise the installer with a throwaway profile' \
+	 'make desktop-deps   Install the pinned desktop packaging tools' \
+	 'make desktop-app    Build a macOS or Windows app on the current host' \
+	 'make desktop-all    Build macOS arm64, macOS x64 and Windows x64 on a Mac' \
+	 'make desktop-smoke  Exercise the packaged app with synthetic servers' \
+	 'make codex-demo     Run an isolated demo with a signed-in Codex CLI' \
+	 'make codex-demo-stop  Stop the separate Codex demo and its worker' \
 	 'make build    Build the web UI, platform and Rill for Linux amd64' \
 	 'make images   Prepare all three amd64 images on the build host' \
 	 'make preview  Open a separate local demo using installed images (localhost:8725)' \
@@ -50,6 +56,21 @@ lint:
 test: lint
 	go test -race -count=1 -cover -tags nomsgpack ./...
 	cd web && npm test
+	node --test scripts/tool-worker/worker.test.mjs desktop/tests/policy.test.cjs
+	python3 -m unittest discover -s scripts/codex-demo
+desktop-deps:
+	cd desktop && npm ci --ignore-scripts
+desktop-app: ui
+	node desktop/scripts/build.cjs $(DESKTOP_TARGET)
+desktop-all: ui
+	node desktop/scripts/build.cjs darwin-arm64 darwin-amd64 windows-amd64
+desktop-smoke:
+	node desktop/tests/smoke.cjs
+CODEX_DEMO_PORT ?= 8722
+codex-demo: ui
+	python3 scripts/codex-demo/demo.py start --port $(CODEX_DEMO_PORT)
+codex-demo-stop:
+	python3 scripts/codex-demo/demo.py stop --port $(CODEX_DEMO_PORT)
 desktop: ui
 	mkdir -p bin/linux_amd64
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags nomsgpack -trimpath -buildvcs=false -ldflags="-s -w" -o bin/linux_amd64/zhiheng-desktop ./cmd/desktop

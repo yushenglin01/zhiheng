@@ -41,8 +41,11 @@ function choose(v: WorkOrder, i: number) {
   v.consult = false
   fields.value[i] = {}
 }
+function choice(v: WorkOrder) {
+  return props.staff.find((x) => x.id === v.agentId)?.skills.find((x) => x.skillId === v.skillId)
+}
 function params(v: WorkOrder) {
-  return props.staff.find((x) => x.id === v.agentId)?.skills.find((x) => x.skillId === v.skillId)?.params
+  return choice(v)?.params
 }
 function add() {
   const m = available.value[0]
@@ -71,7 +74,7 @@ async function submit(start: boolean) {
       spec.tasks = plan.value.map((s, i) => ({
         ...s,
         consult: s.consult && form.value.share && s.needs.length > 0,
-        arguments: params(s) ? toolArguments(params(s), fields.value[i]) : undefined,
+        arguments: params(s) ? toolArguments(params(s), fields.value[i], choice(s)?.extension) : undefined,
       }))
       const b = await teams.start(props.team, spec)
       emit('opened', b.id)
@@ -137,7 +140,7 @@ async function submit(start: boolean) {
           </label>
           <label v-if="hasWriters" class="check">
             <input type="checkbox" v-model="form.share" @change="plan = []" />
-            {{ ui('允许内网模型讨论前置结果') }}
+            {{ ui('允许成员模型阅读前置摘要') }}
           </label>
           <label v-if="form.share">
             {{ ui('讨论轮次') }}
@@ -203,7 +206,12 @@ async function submit(start: boolean) {
           {{ ui('任务说明') }}
           <input v-model.trim="s.question" maxlength="1600" />
         </label>
-        <ToolFields v-if="params(s)" :params="params(s)!" v-model="fields[i]" />
+        <ToolFields
+          v-if="params(s)"
+          :params="params(s)!"
+          :extension="choice(s)?.extension"
+          v-model="fields[i]"
+        />
         <div v-if="i" class="row wrap">
           <small>{{ ui('等待前置任务') }}</small>
           <label v-for="j in i" :key="j" class="check">

@@ -61,6 +61,8 @@ def source_files():
         ".gitignore",
         ".dockerignore",
         ".env.example",
+        "desktop/package.json",
+        "desktop/package-lock.json",
         "web/package.json",
         "web/package-lock.json",
         "web/vite.config.ts",
@@ -83,7 +85,10 @@ def source_files():
         ("web/src", (".ts", ".vue", ".css")),
         ("web/public", (".svg", ".txt")),
         ("web/tests", (".ts",)),
-        ("scripts", (".sh", ".py", ".go")),
+        ("scripts", (".sh", ".py", ".go", ".mjs")),
+        ("desktop/app", (".cjs", ".js", ".html", ".css", ".svg")),
+        ("desktop/scripts", (".cjs",)),
+        ("desktop/tests", (".cjs",)),
         ("docs", (".md", ".png", ".json", ".yaml")),
     ):
         names += [str(p.relative_to(ROOT)) for p in files(ROOT / part) if p.suffix in suffixes]

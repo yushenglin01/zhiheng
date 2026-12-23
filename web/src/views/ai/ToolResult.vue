@@ -2,14 +2,58 @@
 import { ui } from '../../i18n'
 
 import { computed } from 'vue'
-import { parseToolResult } from '../../toolResults'
+import { parseToolResult, parseActionResult } from '../../toolResults'
 const props = defineProps<{ data: unknown }>()
 const card = computed(() => parseToolResult(props.data))
+const action = computed(() => parseActionResult(props.data))
 const numbers = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 6 })
 </script>
 <template>
   <section class="tool-result stack tight">
-    <template v-if="card">
+    <template v-if="action?.kind === 'web_search'">
+      <b>{{ ui('搜索来源') }}</b>
+      <a
+        v-for="(link, i) in action.sources"
+        :key="i"
+        :href="link.url"
+        rel="noreferrer noopener"
+        target="_blank"
+      >
+        {{ i + 1 }}. {{ link.host }} · {{ link.title }} ↗
+      </a>
+    </template>
+    <template v-else-if="action?.kind === 'browser'">
+      <span v-if="action.restored" class="tag">{{ ui('已复用登录会话') }}</span>
+      <a
+        v-if="!action.host.endsWith('.example')"
+        :href="action.url"
+        rel="noreferrer noopener"
+        target="_blank"
+      >
+        {{ ui('查看原始页面') }} · {{ action.host }} ↗
+      </a>
+      <div v-if="action.trace.length" class="row wrap">
+        <span v-for="(row, i) in action.trace" :key="i" class="step">
+          {{ i + 1 }} · {{ row.action }}
+          <code>{{ row.selector }}</code>
+        </span>
+      </div>
+      <div class="receipt" v-if="action.upload">
+        <b>{{ ui('已提交文件') }} · {{ action.upload.file }} · {{ action.upload.bytes }} B</b>
+        <small>{{ action.upload.destination }}</small>
+        <small>SHA-256 · {{ action.upload.sha256 }}</small>
+      </div>
+    </template>
+    <small v-else-if="action?.kind === 'sandbox'">
+      {{ action.label }} · {{ ui('退出码 0') }} · {{ action.duration }} ms
+      <span v-if="action.project">· {{ action.project }}</span>
+      <span v-if="action.script">· {{ action.script }}</span>
+      <span v-if="action.packages">· {{ action.packages }}</span>
+      <span class="hash" v-if="action.sourceHash">
+        {{ ui('脚本摘要') }} · SHA-256 · {{ action.sourceHash }}
+      </span>
+    </small>
+    <template v-else-if="card">
       <h3>{{ card.title }}</h3>
       <div v-if="card.type === 'table'" class="scroll">
         <table>
@@ -49,13 +93,33 @@ const numbers = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 6 })
         </article>
       </div>
     </template>
-    <details :open="!card">
-      <summary>{{ card ? ui('查看原始 JSON') : ui('结构化结果') }}</summary>
+    <details :open="!card && !action">
+      <summary>{{ card || action ? ui('查看原始 JSON') : ui('结构化结果') }}</summary>
       <pre class="answer">{{ JSON.stringify(data, null, 2) }}</pre>
     </details>
   </section>
 </template>
 <style scoped>
+.receipt {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  font-size: 13px;
+  background: var(--tint);
+  border-radius: 8px;
+}
+.hash {
+  display: block;
+  margin-top: 4px;
+}
+.step {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
 .tool-result {
   min-width: 0;
   max-width: 100%;

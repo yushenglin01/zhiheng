@@ -4,6 +4,9 @@ import { ui } from '../../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { BookOpen, PackageCheck, Search } from '@lucide/vue'
 import Modal from '../../components/Modal.vue'
+import PublicMarket from './PublicMarket.vue'
+const props = defineProps<{ publicEnabled?: boolean; openPublic?: boolean }>()
+const publicTab = ref(props.publicEnabled && props.openPublic)
 import Empty from '../../components/Empty.vue'
 import { kinds, definition, type Kind, type Skill } from '../../ai'
 import { api, confirmAction, success, message } from '../../api'
@@ -112,7 +115,16 @@ async function install() {
 </script>
 <template>
   <Modal wide :title="ui('技能市场')" @close="emit('close')">
-    <div v-if="selected" class="stack">
+    <div class="row wrap market-tabs" v-if="publicEnabled">
+      <button :aria-pressed="!publicTab" :class="{ primary: !publicTab }" @click="publicTab = false">
+        {{ ui('组织市场') }}
+      </button>
+      <button :aria-pressed="!!publicTab" :class="{ primary: publicTab }" @click="publicTab = true">
+        {{ ui('公共技能市场') }} · ClawHub
+      </button>
+    </div>
+    <PublicMarket v-if="publicTab" @saved="emit('saved')" />
+    <div v-else-if="selected" class="stack">
       <div class="row wrap">
         <button @click="selected = undefined">{{ ui('返回市场') }}</button>
         <b>{{ selected.skill.name }} · v{{ selected.offer.sourceRevision }}</b>
@@ -194,13 +206,15 @@ async function install() {
         </button>
       </div>
     </div>
-    <div class="alert bad" v-if="issue" role="alert">{{ issue }}</div>
+    <div class="alert bad" v-if="!publicTab && issue" role="alert">{{ issue }}</div>
     <template #footer>
-      <button v-if="selected && ws.can('ai:skill:publish')" @click="withdraw">{{ ui('下架版本') }}</button>
+      <button v-if="!publicTab && selected && ws.can('ai:skill:publish')" @click="withdraw">
+        {{ ui('下架版本') }}
+      </button>
       <button @click="emit('close')">{{ ui('关闭') }}</button>
       <button
         class="primary"
-        v-if="selected && ws.can('ai:skill:create')"
+        v-if="!publicTab && selected && ws.can('ai:skill:create')"
         :disabled="!!selected.issue || busy || !name || !code"
         @click="install"
       >
@@ -210,6 +224,9 @@ async function install() {
   </Modal>
 </template>
 <style scoped>
+.market-tabs {
+  margin-bottom: 16px;
+}
 .listing {
   display: flex;
   flex-direction: column;

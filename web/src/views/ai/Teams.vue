@@ -12,6 +12,7 @@ import {
   UserRoundCog,
   Archive,
   RefreshCw,
+  Sparkles,
 } from '@lucide/vue'
 import { ai, type EmployeeView } from '../../ai'
 import { teams, boards, labels, tone, type Team, type Summary } from '../../boards'
@@ -19,6 +20,7 @@ import { useWorkspace } from '../../stores/workspace'
 import { success, message, confirmAction } from '../../api'
 import { dateTime } from '../../utils'
 import TeamEditor from './TeamEditor.vue'
+import CrewStart from './CrewStart.vue'
 import TeamStart from './TeamStart.vue'
 import TaskBoard from './TaskBoard.vue'
 const ws = useWorkspace(),
@@ -32,6 +34,10 @@ const busy = ref(false),
   start = ref<Team>(),
   editor = ref<{ team?: Team }>()
 const current = computed(() => Number(route.query.run) || 0)
+const forming = ref(false)
+const canForm = computed(() =>
+  ['ai:team:manage', 'ai:team:run', 'ai:team:discuss', 'ai:agent:create'].every((code) => ws.can(code)),
+)
 const assigned = computed(() =>
   list.value
     .filter((t) => t.id !== editor.value?.team?.id)
@@ -56,6 +62,7 @@ async function load() {
   }
 }
 function open(run?: number) {
+  forming.value = false
   start.value = undefined
   router.push({ path: '/teams', query: run ? { run } : {} })
 }
@@ -91,13 +98,17 @@ async function remove(t: Team) {
           {{ ui('刷新') }}
         </button>
         <button
-          class="primary"
+          :class="{ primary: !canForm }"
           v-if="ws.can('ai:team:manage')"
           :disabled="busy || !!issue"
           @click="editor = {}"
         >
           <Plus />
           {{ ui('新建团队') }}
+        </button>
+        <button v-if="canForm" class="primary" :disabled="busy || !!issue" @click="forming = true">
+          <Sparkles />
+          {{ ui('一句话组队') }}
         </button>
       </div>
     </div>
@@ -177,6 +188,7 @@ async function remove(t: Team) {
         </span>
       </button>
     </section>
+    <CrewStart v-if="forming" @close="forming = false" @opened="open" />
     <TeamEditor
       v-if="editor"
       :team="editor.team"

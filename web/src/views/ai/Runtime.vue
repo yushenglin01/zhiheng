@@ -176,7 +176,7 @@ function openStop(v: RuntimeStats['active'][number]) {
           <div v-if="!data.services.length" class="blank">
             <Cpu />
             <b>{{ ui('今天还没有模型调用') }}</b>
-            <small>{{ ui('本地规则问数与只读工具不消耗模型 Token。') }}</small>
+            <small>{{ ui('本地规则问数与独立工具不消耗模型 Token。') }}</small>
           </div>
           <div v-else class="scroll">
             <table>

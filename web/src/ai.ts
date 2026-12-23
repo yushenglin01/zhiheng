@@ -52,9 +52,11 @@ export interface ToolParam {
   properties?: Record<string, ToolParam>
 }
 export type ExtensionInfo = {
+  workspace?: import('./lab').WorkspacePolicy
   name: string
   version: string
-  protocol: 'acp' | 'plugin'
+  protocol: 'acp' | 'plugin' | 'web_search' | 'browser' | 'sandbox'
+  hosts?: string[]
   runtime: string
   readFiles: boolean
   writeFiles: boolean
@@ -258,9 +260,22 @@ export interface Run {
   artifactId?: number
   artifactError?: string
   factCount?: number
+  sharedCount?: number
+  personalSkillId?: number
+  studyId?: number
   transcriptUntil?: string
   drillGroup?: string
   drillRow?: number
+  action?: ExtensionInfo['protocol']
+  workspaceReview?: {
+    workspace: boolean
+    pins?: Record<string, string>
+    sha256?: string
+    source?: string
+    size?: number
+    count?: number
+    stale?: boolean
+  }
   arguments?: string
   threadId?: number
   overrideId?: number
@@ -308,6 +323,11 @@ export interface Run {
   endedAt?: string
 }
 export interface Answer {
+  brief?: {
+    kind: 'heading' | 'title' | 'bullet' | 'paragraph' | 'table' | 'code' | 'quote'
+    text?: string
+    rows?: string[][]
+  }[]
   goalTool?: {
     tool: 'setGoal' | 'addAcceptance' | 'requestCompletion'
     title?: string

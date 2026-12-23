@@ -31,6 +31,7 @@ type Section struct {
 	Title, Context, Question string
 	Notes                    []string
 	Result                   *core.Result
+	Brief                    []BriefBlock
 }
 
 type part struct{ path, mime, content string }
@@ -123,6 +124,13 @@ func numeric(v any) (string, bool) {
 }
 
 func (s Section) facts() []string {
+	if s.Brief != nil {
+		var lines []string
+		for _, b := range s.Brief {
+			lines = append(lines, b.lines()...)
+		}
+		return lines
+	}
 	lines := []string{s.Context, "问题　" + s.Question}
 	if r := s.Result; r != nil {
 		lines = append(lines, r.Plan.From+" 至 "+r.Plan.To+"　·　"+r.Scope+"　·　"+r.SourceName+fmt.Sprintf(" v%d", r.Version))

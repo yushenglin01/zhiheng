@@ -1,8 +1,9 @@
+//go:build !windows
+
 package main
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,15 +20,12 @@ const icon = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" vie
 <path d="M3 37l7-9h28l-7 9H3Z" fill="#5559EC"/>
 <circle cx="33" cy="20" r="4" fill="#25B9B1"/></svg>`
 
-type layout struct{ bin, icon, desktop, manifest, profiles string }
 type receipt struct {
 	Product string    `json:"product"`
 	Version string    `json:"version,omitempty"`
 	Origin  string    `json:"origin"`
 	Hashes  [3]string `json:"hashes"`
 }
-
-const product = "zhiheng.intranet.desktop/v1"
 
 func directories() (layout, error) {
 	home, e := os.UserHomeDir()
@@ -74,17 +72,6 @@ Exec="%s" --page agents
 `, p.bin, p.icon, p.bin, p.bin)
 }
 
-func digest(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
-func readLocal(name string, max int64) ([]byte, error) {
-	st, e := os.Lstat(name)
-	if e != nil {
-		return nil, e
-	}
-	if !st.Mode().IsRegular() || st.Size() > max {
-		return nil, errors.New("目标不是有效的知衡文件")
-	}
-	return os.ReadFile(name)
-}
 func (p layout) installed() (receipt, error) {
 	var m receipt
 	b, e := readLocal(p.manifest, 4096)

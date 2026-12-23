@@ -122,7 +122,7 @@ async function start() {
   try {
     const tasks = work.value.map((w) => ({
       ...w.task,
-      arguments: toolArguments(current(w)?.params, w.values),
+      arguments: toolArguments(current(w)?.params, w.values, current(w)?.extension),
     }))
     const base = {
       key: requestKey,
@@ -270,7 +270,12 @@ async function start() {
             {{ ui('任务说明') }}
             <input v-model.trim="w.task.question" required maxlength="1600" />
           </label>
-          <ToolFields v-if="current(w)?.params" :params="current(w)!.params!" v-model="w.values" />
+          <ToolFields
+            v-if="current(w)?.params"
+            :params="current(w)!.params!"
+            :extension="current(w)?.extension"
+            v-model="w.values"
+          />
           <GoalCheck v-if="mode === 'goal'" v-model="w.check" />
         </section>
         <div class="spread">

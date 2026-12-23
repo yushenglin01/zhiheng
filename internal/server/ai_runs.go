@@ -15,11 +15,16 @@ import (
 
 	"zhiheng/internal/access"
 	"zhiheng/internal/core"
+	"zhiheng/internal/office"
 	"zhiheng/internal/store"
 	"zhiheng/sdk/plugin"
 )
 
 type AgentRun struct {
+	GrowthRefs       string     `json:"-"`
+	SharedCount      int        `json:"sharedCount,omitempty"`
+	PersonalSkillID  int64      `json:"personalSkillId,omitempty"`
+	StudyID          int64      `json:"studyId,omitempty"`
 	PeerTask         string     `json:"-"`
 	PeerContext      string     `json:"-"`
 	PeerMessage      string     `json:"-"`
@@ -101,7 +106,9 @@ type AgentRun struct {
 func (AgentRun) TableName() string { return "ai_runs" }
 
 type aiAnswer struct {
-	GoalTool     *goalTool `json:"goalTool,omitempty"`
+	project      *labCommit
+	Brief        []office.BriefBlock `json:"brief,omitempty"`
+	GoalTool     *goalTool           `json:"goalTool,omitempty"`
 	historyCache string
 	Context      *contextUsage      `json:"context,omitempty"`
 	Route        *routeReceipt      `json:"route,omitempty"`
@@ -145,9 +152,18 @@ func (a *App) resolveWithOverride(db *gorm.DB, user core.Actor, id, selected int
 		return cfg, user, core.Denied
 	}
 	scoped, e := agentIdentity(user, emp.ID, cfg.Skill.Kind)
+	if ext := cfg.MCP.Extension; ext.IsAction() && !agentAllowed(scoped, emp.ID, ext.Permission()) {
+		return cfg, scoped, core.Denied
+	}
 	return cfg, scoped, e
 }
 func (a *App) authorizeRun(db *gorm.DB, u core.Actor, d AgentRun) (workerConfig, core.Actor, error) {
+	return a.authorizeRunDecision(db, u, d, false)
+}
+
+// A rejection consumes no project or package. Still verify the reviewer,
+// the initiating identity, all grants, tool parameters and employee stamp.
+func (a *App) authorizeRunDecision(db *gorm.DB, u core.Actor, d AgentRun, declining bool) (workerConfig, core.Actor, error) {
 	if u.ID != d.UserID || u.Revision != d.UserRevision {
 		return workerConfig{}, u, core.Denied
 	}
@@ -198,10 +214,10 @@ func (a *App) authorizeRun(db *gorm.DB, u core.Actor, d AgentRun) (workerConfig,
 	if d.Effort != "" && (d.Kind != "chat" || !effortAllowed(c.Services) || !slices.Contains([]string{"low", "medium", "high"}, d.Effort)) {
 		return c, who, core.Denied
 	}
-	if c.MCP.Extension != nil && d.ToolArguments != "" && !extensionFiles(who, d.AgentID) {
+	if c.MCP.Extension != nil && !c.MCP.Extension.IsAction() && d.ToolArguments != "" && !extensionFiles(who, d.AgentID) {
 		return c, who, core.Denied
 	}
-	if _, e := decodeArguments(d, c); e != nil {
+	if e := checkLab(db, who, d, c, declining && d.State == "pending"); e != nil {
 		return c, who, e
 	}
 	expected, err := a.renderSkill(db, c, d.Question)
@@ -302,12 +318,12 @@ func (a *App) prepareRun(tx *gorm.DB, actor core.Actor, employee int64, rid stri
 	d.ProviderVersion = c.providerStamp()
 	d.ExecutionInput = text
 	if len(p.Arguments) > 0 {
-		if c.MCP.Extension != nil && !extensionFiles(u, d.AgentID) {
+		if c.MCP.Extension != nil && !c.MCP.Extension.IsAction() && !extensionFiles(u, d.AgentID) {
 			return core.Denied
 		}
 		d.ToolArguments = core.JSON(p.Arguments)
 	}
-	if _, e := decodeArguments(*d, c); e != nil {
+	if e := checkLab(tx, u, *d, c, false); e != nil {
 		return e
 	}
 	if len(p.Memories) > 0 {
@@ -468,6 +484,11 @@ func (a *App) submitEmployee(r *request, employee int64, p runInput, peer peerRe
 				return e
 			}
 		}
+		if r.Token == nil {
+			if e := attachGrowth(tx, u, &d); e != nil {
+				return e
+			}
+		}
 		if e = a.applyApproval(tx, r, &d); e != nil {
 			return e
 		}
@@ -509,15 +530,17 @@ func matchingPrior(prior, d AgentRun) bool {
 }
 
 type runSummary struct {
-	CanReuse   bool   `json:"canReuse,omitempty"`
-	Arguments  string `json:"arguments,omitempty"`
-	AgentRun   `gorm:"embedded"`
-	UserName   string `json:"userName"`
-	Department string `json:"department"`
-	Input      string `json:"input,omitempty"`
-	Execution  string `json:"execution,omitempty"`
-	Login      string `json:"login,omitempty"`
-	CanReview  bool   `json:"canReview"`
+	WorkspaceReview obj    `json:"workspaceReview,omitempty" gorm:"-"`
+	Action          string `json:"action,omitempty" gorm:"-"`
+	CanReuse        bool   `json:"canReuse,omitempty"`
+	Arguments       string `json:"arguments,omitempty"`
+	AgentRun        `gorm:"embedded"`
+	UserName        string `json:"userName"`
+	Department      string `json:"department"`
+	Input           string `json:"input,omitempty"`
+	Execution       string `json:"execution,omitempty"`
+	Login           string `json:"login,omitempty"`
+	CanReview       bool   `json:"canReview"`
 }
 
 func (a *App) runs(r *request) (any, error)    { return a.runList(r, false) }
@@ -557,7 +580,7 @@ func (a *App) runList(r *request, review bool) (any, error) {
 	}
 	// A run listing never includes prompt text or result payloads. Reviewers
 	// receive the submitted input only for eligible, current pending requests.
-	cols := "a.id,a.agent_id,a.agent_name,a.model_name,a.tool_revision,a.skill_id,a.phase,a.switched,a.skill_name,a.kind,a.user_id,a.user_revision,a.agent_revision,a.model_revision,a.skill_revision,a.state,a.started_at,a.created_at,a.updated_at,a.ended_at,a.reviewed_at,a.review_by,a.request_id,a.release_id,a.source_id,a.previous_id,u.name AS user_name,u.dept AS department"
+	cols := "a.id,a.shared_count,a.personal_skill_id,a.study_id,a.agent_id,a.agent_name,a.model_name,a.tool_revision,a.skill_id,a.phase,a.switched,a.skill_name,a.kind,a.user_id,a.user_revision,a.agent_revision,a.model_revision,a.skill_revision,a.state,a.started_at,a.created_at,a.updated_at,a.ended_at,a.reviewed_at,a.review_by,a.request_id,a.release_id,a.source_id,a.previous_id,u.name AS user_name,u.dept AS department"
 	if review {
 		cols += ",a.artifact_provider,a.artifact_kind,a.artifact_voice,a.drill_row,a.drill_group,a.thread_id,a.embed_id,a.token_id,a.delegation,a.board_id,a.memory_refs,a.tool_arguments AS arguments,a.file_count,a.quote_id,a.question AS input,a.execution_input AS execution,a.tool_name,u.login AS login"
 	}
@@ -573,6 +596,15 @@ func (a *App) runList(r *request, review bool) (any, error) {
 		if review {
 			if !agentAllowed(r.Actor, row.AgentID, "ai:review:view") {
 				continue
+			}
+			if alias, _, ok := strings.Cut(row.ToolName, "/"); ok {
+				if ext := a.services().MCP[alias].Extension; ext.IsAction() {
+					row.Action = ext.Protocol
+					if ext.Workspace != nil {
+						inspect := r.Actor.Can("ai:skill:view") || agentAllowed(r.Actor, row.AgentID, "ai:tool:package")
+						row.WorkspaceReview = reviewWorkspace(r.DB, row, ext.Workspace, inspect)
+					}
+				}
 			}
 			row.CanReuse = row.UserID != r.Actor.ID && a.reusable(row.AgentRun) && agentAllowed(r.Actor, row.AgentID, "ai:review:grant")
 			row.CanReview = row.UserID != r.Actor.ID && agentAllowed(r.Actor, row.AgentID, "ai:review:decide")
@@ -681,7 +713,7 @@ func (a *App) reviewSelected(r *request, id int64, check func(*gorm.DB, AgentRun
 		if e := access.Resolve(tx, &u.Actor); e != nil {
 			return e
 		}
-		if _, _, e := a.authorizeRun(tx, u.Actor, d); e != nil {
+		if _, _, e := a.authorizeRunDecision(tx, u.Actor, d, p.Decision == "reject"); e != nil {
 			return e
 		}
 		now := time.Now()

@@ -44,7 +44,7 @@ async function upload(ev: Event) {
       )
         throw new Error(ui('请检查文件路径 ') + path)
       used.add(key)
-      if (/\.(md|txt|json)$/i.test(path)) {
+      if (prefix.value === 'scripts' ? /\.(py|sh)$/.test(path) : /\.(md|txt|json)$/i.test(path)) {
         texts[path] = await readFile(f, 16384)
         continue
       }
@@ -90,6 +90,7 @@ function remove(k: string) {
       <select v-model="prefix" :disabled="loading" :aria-label="ui('上传目录')">
         <option value="references">{{ ui('参考资料') }}</option>
         <option value="templates">{{ ui('模板') }}</option>
+        <option value="scripts">{{ ui('技能包脚本') }}</option>
       </select>
       <input
         type="file"
@@ -113,7 +114,7 @@ function remove(k: string) {
     <small>
       {{
         ui(
-          '保留子目录。模板可用 Markdown、TXT 和 JSON，参考资料另支持 PDF、Office 和图片。二进制文件仅供人工查阅。',
+          '支持模板、参考资料及 scripts 下的 Python 和 Shell 脚本。脚本单件 16 KiB，需通过隔离沙箱逐次审批运行。',
         )
       }}
     </small>

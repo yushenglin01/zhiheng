@@ -191,7 +191,11 @@ func (a *App) advanceBoard(tx *gorm.DB, u core.Actor, b *board) error {
 		}
 	}
 	if b.Planning != nil && b.State != "paused" {
-		changed, e := a.advancePlan(tx, u, b)
+		advance := a.advancePlan
+		if b.Planning.Crew != nil {
+			advance = a.advanceCrew
+		}
+		changed, e := advance(tx, u, b)
 		if e != nil {
 			return e
 		}
@@ -243,6 +247,15 @@ func (a *App) advanceBoard(tx *gorm.DB, u core.Actor, b *board) error {
 				continue
 			}
 			d.BoardID = &b.ID
+			if b.Kind == "team" && b.Share && d.Kind == "chat" {
+				who, e := delegatedIdentity(u, d.AgentID, d.Delegation)
+				if e != nil {
+					return e
+				}
+				if e := attachGrowth(tx, who, &d); e != nil {
+					return e
+				}
+			}
 			d.PublicKey = fmt.Sprintf("board-%d-%d-%d", b.ID, i+1, len(s.Past))
 			if s.Task.Consult {
 				for _, dep := range s.Task.Needs {
@@ -307,6 +320,8 @@ func (a *App) advanceBoard(tx *gorm.DB, u core.Actor, b *board) error {
 	case inspect:
 		state = "inspect"
 		wait = 30 * time.Second
+	case b.Planning != nil && b.Planning.Crew != nil && b.Planning.Phase == "staff" && done == len(b.Steps):
+		// Staffing is waiting for the administrative lock.
 	default:
 		return core.Conflict
 	}

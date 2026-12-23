@@ -54,6 +54,13 @@ func (a *App) boardAction(kind string) endpoint {
 			if p.Step > 0 && p.Step <= len(b.Steps) {
 				s = &b.Steps[p.Step-1]
 			}
+			if b.Planning != nil && b.Planning.Crew != nil && s != nil && s.PlanRole != "" {
+				// Never substitute a specialist for a control/approval step or
+				// replace an already validated tool invocation.
+				if p.Action == "reassign" || crewControl(s.PlanRole) && (p.Action == "feedback" || p.Action == "reply") {
+					return core.Denied
+				}
+			}
 			switch p.Action {
 			case "stop", "feedback", "reply":
 				if err := a.interveneStep(tx, r.Actor, &b, p, s, &stopped); err != nil {
@@ -80,6 +87,9 @@ func (a *App) boardAction(kind string) endpoint {
 				}
 				b.State = "working"
 				b.Issue = ""
+				if b.Planning != nil && b.Planning.Crew != nil {
+					b.Planning.Repairs = 0
+				}
 			case "note":
 				if p.Message == "" {
 					return core.Bad("请填写反馈")
@@ -150,7 +160,7 @@ func (a *App) boardAction(kind string) endpoint {
 				if s.JobID > 0 {
 					s.Past = append(s.Past, s.JobID)
 				}
-				if b.Planning == nil {
+				if b.Planning == nil || b.Planning.Crew != nil && s.Kind == "chat" {
 					s.Stamp = ""
 				}
 				s.State = "waiting"

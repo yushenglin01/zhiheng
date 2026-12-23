@@ -348,6 +348,21 @@ func main() {
 		}
 		if req.Model == "office-qa" {
 			text := ""
+			if strings.Contains(user, "合成交接清单验证") {
+				text = "单次合成"
+				if strings.Contains(user, "表头用海棠") && strings.Contains(user, "优先写复检") && strings.Contains(user, "本人尾注青山") {
+					text = "三层召回"
+				}
+				if strings.Contains(user, "提炼共同操作步骤") {
+					text = `{"name":"交接清单核对","prompt":"先核对总数与异常数，再给出一项复检建议，采用表格展示交接状态，最后使用明确的责任栏。"}`
+				}
+				if strings.Contains(user, "责任栏") && strings.Contains(user, "自动调用资料") {
+					text = "应用个人技能"
+				}
+			}
+			if strings.Contains(user, "任务目标 自主协作联调") {
+				text = crewFixture(user)
+			}
 			if strings.Contains(user, "渠道附件验证") || strings.Contains(user, "内网转写样例") || strings.Contains(user, "原生消息验证") {
 				text = "已从内网接收问题并核验授权，正在将本轮完整的核验结果通过原生渠道返回给本人。"
 			}

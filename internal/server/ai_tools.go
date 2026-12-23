@@ -64,8 +64,9 @@ func (c workerConfig) providerStamp() string {
 }
 
 func (a *App) knownTool(p toolBinding) bool {
-	d, ok := a.services().MCP[p.Service].Tools[p.Remote]
-	return ok && d.ReadOnly
+	svc := a.services().MCP[p.Service]
+	d, ok := svc.Tools[p.Remote]
+	return ok && (d.ReadOnly || svc.Extension.IsAction())
 }
 
 func (a *App) tools(r *request) (any, error) {
@@ -100,7 +101,7 @@ func (a *App) tools(r *request) (any, error) {
 func (a *App) saveTool(r *request) (any, error) {
 	return saveDefinition[toolBinding](r, "tool", func(p *toolBinding) error {
 		if !core.Text(p.Service, 48) || !core.Text(p.Remote, 96) {
-			return core.Bad("请选择已登记的内网工具")
+			return core.Bad("请选择已登记的工具")
 		}
 		return nil
 	}, func(_ *gorm.DB, p, old *toolBinding) error {
@@ -111,7 +112,7 @@ func (a *App) saveTool(r *request) (any, error) {
 			return core.Denied
 		}
 		if (p.Active || old == nil) && !a.knownTool(*p) {
-			return core.Bad("工具未登记或未获只读授权")
+			return core.Bad("工具未登记或未获授权")
 		}
 		return nil
 	})
@@ -161,9 +162,9 @@ func (a *App) testTool(r *request) (any, error) {
 	if !p.Active || !a.knownTool(p) {
 		return nil, core.Bad("工具已停用或服务不可用")
 	}
-	chosen := agent.PrivateTools{Service: a.services().MCP[p.Service]}
+	chosen := a.services().MCP[p.Service]
 	start := time.Now()
-	_, err := chosen.Invoke(r.Ctx(), agent.ToolRequest{Name: p.Remote, User: r.Actor, CheckOnly: true})
+	_, err := a.invokeTool(r.Ctx(), chosen, agent.ToolRequest{Name: p.Remote, User: r.Actor, CheckOnly: true})
 	if e := r.Audit(r.DB, "ai.tool.test", fmt.Sprintf("%s · 成功=%t", p.Code, err == nil)); e != nil {
 		return nil, e
 	}

@@ -6,6 +6,10 @@ Go + Vue 3 的内网数据平台。管理员配置 PostgreSQL、MySQL、MariaDB�
 
 [1.4 功能与边界](docs/1.4.md) · [授权设置](docs/access.md) · [环境与测试](docs/architecture.md) · [验收记录](docs/acceptance.md)
 
+当前源码可选配[网页会话、跨站提交、项目沙箱、离线依赖和 ClawHub 脚本](docs/action-tools.md)。工具默认关闭，启用后仍由另一人逐次审批。第三方技能安装后默认停用。在「数字员工 → [记忆与技能](docs/memory.md#自动调用与个人技能)」可按账号开启分层记忆和跨会话学习。
+
+在「协作团队 → [一句话组队](docs/teams.md#一句话组队)」输入一个目标，选用已登记的文本模型。主管创建专业岗位，根据每轮结果选择成员和工具参数，独立复核通过后可下载成品。也可保留原有团队手工派发任务。
+
 ## 从源码启动
 
 在独立构建机准备 Go 1.26 或更高版本、Node.js 与 npm、Python 3.11 或更高版本、Make、curl、unzip、OpenSSL、C 工具链、Docker Compose v2 和 Buildx。测试所用版本和额外依赖见[构建说明](docs/architecture.md#源码构建和测试)。以下步骤使用干净目录和合成数据，首次构建需要依赖源或预置缓存。
@@ -26,6 +30,12 @@ make preview
 在已有本地镜像的开发机执行 `make preview`，打开[周报工作流](http://localhost:8725/workflows)、[知识专题](http://localhost:8725/knowledge?tab=briefs)、[角色管理](http://localhost:8725/roles)、[用户管理](http://localhost:8725/people)或[数字员工](http://localhost:8725/agents)。演示默认以管理员进入，数据为合成样例。请使用链接中的 localhost，避免与原 127.0.0.1 的会话混用。预览只允许本机访问，不能导入真实数据。
 
 预览使用 Compose 项目 `zhiheng-preview-140`、独立卷和 `.local/preview-1.4.0`。执行 `make preview-stop` 停止预览并保留数据。预览不使用根目录的运行配置或原有部署数据。仅启动预览不会导出离线包。
+
+### 使用云端 GPT 和桌面客户端
+
+在已准备好项目镜像、已用 ChatGPT 登录 Codex CLI 的开发机，可以单独启动[合成数据 GPT 预览](docs/codex-demo.md)。`make codex-demo` 使用 [http://localhost:8722/teams](http://localhost:8722/teams)，仅当选择该模型时才把演示任务和授权摘要发给云端。会消耗当前账号额度。请勿使用真实数据。
+
+[桌面客户端](docs/desktop.md)提供 Windows x64、macOS Apple 芯片、macOS Intel 安装包及 Linux amd64 入口。准备前端依赖后，在 Mac 执行 `make desktop-deps` 和 `make desktop-all`，产物在 `artifacts/desktop`。填写现有服务地址即可进入团队协作。
 
 ### 试用路线
 
@@ -69,7 +79,7 @@ sh scripts/status.sh
 ## 交付文档
 
 - [权限与系统管理](docs/access.md)介绍多角色、动态菜单、按钮授权、数据范围、试算、撤权和变更记录。
-- [智能中心](docs/assistants.md)介绍数字员工、模型、技能、审批与只读工具。
+- [智能中心](docs/assistants.md)介绍数字员工、模型、技能和审批。另见[联网工具和脚本沙箱](docs/action-tools.md)。
 - [周报工作流](docs/workflows.md)介绍草稿生成、定时触发、审批、站内分发及 PDF、Word、Excel 和 PowerPoint 下载。
 - [知识专题与个人记忆](docs/knowledge.md)介绍 Word 导入、多文档原文关联、内网检索和个人偏好。
 - [产品用法与权限](docs/guide.md)涵盖接入、问数、指标、透视、任务审批和报表投递。
@@ -85,13 +95,13 @@ sh scripts/status.sh
 | 数字员工 | [岗位库与技能市场](docs/employee-library.md) · [多轮会话与附件](docs/threads.md) · [记忆归纳](docs/memory.md) · [模型、费用与回放](docs/model-runtime.md) |
 | 业务编排 | [团队](docs/teams.md) · [持续目标](docs/goals.md) · [自主规划](docs/plans.md) · [触发器](docs/triggers.md) |
 | 知识与创作 | [知识 Wiki 与写回](docs/wiki.md) · [多媒体](docs/media.md) · [内容工作室](docs/content.md) |
-| 工具与集成 | [MCP 工具](docs/approved-tools.md) · [ACP、插件与沙箱](docs/extensions.md) · [私聊渠道](docs/channels.md) · [嵌入组件](docs/embedding.md) · [Linux 桌面入口](docs/desktop.md) |
+| 工具与集成 | [MCP 工具](docs/approved-tools.md) · [ACP、插件与沙箱](docs/extensions.md) · [私聊渠道](docs/channels.md) · [嵌入组件](docs/embedding.md) · [桌面客户端](docs/desktop.md) |
 
 ## 版本范围
 
 内置中文规则问数、本地文档检索、按角色和部门授权、任务审批与站内报表。可连接内网兼容模型、WeKnora 检索接口和 OIDC 身份服务。包内没有第三方模型权重或企业身份数据。使用独立的 Rill 核心引擎和自研 Vue 页面，当前覆盖常用指标、趋势、分组、筛选和透视。未提供 Rill Cloud、完整 Canvas 编辑器、外部邮件投递、多节点高可用或任意 SQL 执行。
 
-企业微信、钉钉与飞书可用私有长连接或内网中继，内容工作室在站内刊发。所有模型、知识库、工具、消息与图像服务都需由企业提供内网地址并核对其网络出口。Linux 桌面入口支持远程平台、本机后端和可选的签名内网更新。
+企业微信、钉钉与飞书可用私有长连接或内网中继，内容工作室在站内刊发。平台直连的模型、知识库、MCP、消息与图像服务使用企业提供的内网地址。可选的独立执行器负责已授权的公网请求，部署时还需核对它的网络出口。Windows、macOS 和 Linux 桌面端支持远程平台、本机后端和可选的签名内网更新。
 
 每个数据源采用有界快照，UTF-8 CSV 上限为 16 MiB、15 万行、80 列，数据库抽取也遵守这组限制。大表请先建立受限的业务汇总视图。容量、响应时间和恢复时间需要用目标机器及业务数据测量。
 

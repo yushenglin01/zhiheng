@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ui, uiLabels } from '../../i18n'
+import { isAction, actionNote } from '../../toolFields'
 
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -209,7 +210,27 @@ function chooseFallback(k: string, profile: Profile) {
   if (values.includes(k)) profile.fallbacks = values.filter((v) => v !== k)
   else if (values.length < 3) profile.fallbacks = [...values, k]
 }
-const kind = String(useRoute().name)
+const route = useRoute()
+const kind = String(route.name)
+const publicMarket = ref(false)
+const publicOpen = ref(false)
+function showMarket(external: boolean) {
+  publicOpen.value = external
+  market.value = true
+}
+async function loadMarket() {
+  if (kind !== 'skills' || !ws.can('ai:skill:public')) return
+  try {
+    publicMarket.value = (await api<{ enabled: boolean }>('/ai/market/public/status')).enabled
+    if (publicMarket.value && route.query.market === 'public') {
+      publicOpen.value = true
+      market.value = true
+    }
+  } catch (e) {
+    notifyError(e)
+  }
+}
+onMounted(loadMarket)
 const model = kind === 'models',
   tool = kind === 'tools'
 const label = computed(() => ui(model ? '模型' : tool ? '工具' : '技能'))
@@ -397,7 +418,7 @@ async function test(p: Profile | Tool) {
             model
               ? ui('从运维登记的内网服务中选择模型，使用固定测试内容验证连接。')
               : tool
-                ? ui('管理只读 MCP 工具、ACP 代理和沙箱插件，每次调用都需另一人批准。')
+                ? ui('管理 MCP、受控扩展和执行工具。工具申请由另一人审批。')
                 : ui('配置数字员工可执行的任务类型和输入模板。')
           }}
         </p>
@@ -416,7 +437,12 @@ async function test(p: Profile | Tool) {
           {{ ui('技能治理') }}
         </button>
         <SkillLab v-if="lab" @close="lab = false" @changed="load" />
-        <button v-if="!model && !tool" @click="market = true">{{ ui('技能市场') }}</button>
+        <button v-if="!model && !tool" @click="showMarket(false)">
+          {{ ui('技能市场') }}
+        </button>
+        <button v-if="publicMarket" @click="showMarket(true)">
+          {{ ui('公共技能市场') }}
+        </button>
         <template v-if="!model && !tool && can('create')">
           <input hidden type="file" accept=".md,.zip" ref="file" @change="importFile" />
           <button :disabled="busy" @click="file?.click()">
@@ -450,11 +476,17 @@ async function test(p: Profile | Tool) {
           <div class="row wrap">
             <b>{{ v.extension?.name }}</b>
             <span class="tag">
-              {{ v.extension?.protocol === 'acp' ? 'ACP' : ui('插件') }} · {{ v.extension?.runtime }}
+              {{
+                isAction(v.extension) ? ui('执行工具') : v.extension?.protocol === 'acp' ? 'ACP' : ui('插件')
+              }}
+              · {{ v.extension?.runtime }}
             </span>
             <small>v{{ v.extension?.version }}</small>
           </div>
-          <small>
+          <small v-if="isAction(v.extension)">
+            {{ actionNote(v.extension?.protocol, !!v.extension?.workspace) }}
+          </small>
+          <small v-else>
             {{ v.service }} · {{ v.extension?.readFiles ? ui('可选择输入文件') : ui('仅文本问题') }} ·
             {{ v.extension?.writeFiles ? ui('允许生成文件副本') : ui('无文件输出') }}
           </small>
@@ -486,7 +518,7 @@ async function test(p: Profile | Tool) {
         :error="error"
         :text="
           tool && !targets.length && !values.length
-            ? ui('尚未接入工具。运维可在内网清单登记 MCP 工具、ACP 代理或 WASI 插件。')
+            ? ui('尚未接入工具。请在服务清单登记工具或扩展。')
             : tool && !values.length
               ? ui('已有可用服务，点击新增工具完成登记。')
               : ui('没有匹配的') + label
@@ -554,7 +586,7 @@ async function test(p: Profile | Tool) {
                 <code class="example">
                   {{
                     v.kind === 'tool'
-                      ? options.find((t) => t.id === v.toolId)?.name || ui('只读工具 · #') + v.toolId
+                      ? options.find((t) => t.id === v.toolId)?.name || ui('工具 · #') + v.toolId
                       : v.template
                   }}
                 </code>
@@ -645,7 +677,14 @@ async function test(p: Profile | Tool) {
     <ServiceDirectory v-if="directory" :models="model" @close="directory = false" @saved="load()" />
     <SkillCredential v-if="credential" :skill="credential" @close="credential = undefined" @saved="load()" />
     <ModelPricing v-if="pricing" :providers="providers" @saved="savedPricing" @close="pricing = false" />
-    <SkillMarket v-if="market" @close="market = false" @saved="installed" @draft="fromMarket" />
+    <SkillMarket
+      v-if="market"
+      :public-enabled="publicMarket"
+      :open-public="publicOpen"
+      @close="market = false"
+      @saved="installed"
+      @draft="fromMarket"
+    />
     <Lessons v-if="reviewing" :skill="reviewing" @close="reviewing = undefined" @changed="load" />
     <Modal v-if="history" :title="history.skill.name + ui(' · 技能版本')" @close="history = undefined">
       <div class="stack">
@@ -746,7 +785,7 @@ async function test(p: Profile | Tool) {
         </template>
         <template v-else-if="'remote' in form">
           <label>
-            {{ ui('内网服务与工具') }}
+            {{ ui('已登记服务与工具') }}
             <select :value="alias(form)" :disabled="!!form.id" @change="choose" required>
               <option v-if="form.id" :value="alias(form)">{{ alias(form) }}</option>
               <option v-for="t in available" :key="alias(t)" :value="alias(t)">{{ alias(t) }}</option>
@@ -756,7 +795,7 @@ async function test(p: Profile | Tool) {
             <b>
               {{
                 ui(
-                  '只读调用 · 逐次审批 · {0} · {1} 秒',
+                  '逐次审批 · {0} · {1} 秒',
                   target(form)?.transport || 'streamable_http',
                   target(form)?.timeout || 30,
                 )
@@ -768,8 +807,14 @@ async function test(p: Profile | Tool) {
             <span v-for="(field, name) in target(form)?.params" :key="name">
               {{ field.label || name }} · {{ field.type }} · {{ field.required ? ui('必填') : ui('可选') }}
             </span>
-            <span>{{ ui('原始提问 → {0}', target(form)?.input) }}</span>
-            <small v-if="target(form)?.extension">
+            <span v-if="!isAction(target(form)?.extension)">
+              {{ ui('原始提问 → {0}', target(form)?.input) }}
+            </span>
+            <small v-if="isAction(target(form)?.extension)">
+              {{ actionNote(target(form)?.extension?.protocol, !!target(form)?.extension?.workspace) }}
+              {{ target(form)?.extension?.hosts?.join(' · ') }}
+            </small>
+            <small v-else-if="target(form)?.extension">
               {{ ui('按本次授权传递选定的文件，登录名和部门不发送给扩展。') }}
             </small>
             <template v-else>
@@ -787,7 +832,7 @@ async function test(p: Profile | Tool) {
               <option value="data">{{ ui('指标问数') }}</option>
               <option value="knowledge">{{ ui('知识检索') }}</option>
               <option value="chat">{{ ui('文本对话') }}</option>
-              <option value="tool">{{ ui('只读工具') }}</option>
+              <option value="tool">{{ ui('审批工具') }}</option>
             </select>
           </label>
           <template v-if="form.kind === 'tool'">
@@ -826,9 +871,7 @@ async function test(p: Profile | Tool) {
               </summary>
               <div class="stack tight">
                 <small>
-                  {{
-                    ui('支持 README.md、LESSONS.md、LICENSE 和参考资料。内容更新后须先停用保存，再复核启用。')
-                  }}
+                  {{ ui('可添加说明、参考资料或脚本。更新文件须先停用保存，再复核启用。') }}
                 </small>
                 <SkillFiles
                   :bundle="form.bundle"

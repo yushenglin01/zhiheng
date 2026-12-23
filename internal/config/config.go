@@ -106,6 +106,7 @@ type Services struct {
 	LibraryFolders     map[string]LibraryFolder     `json:"libraryFolders,omitempty"`
 	Portals            map[string]Portal            `json:"portals,omitempty"`
 	Channels           map[string]Channel           `json:"channels,omitempty"`
+	ToolWorker         ToolWorker                   `json:"toolWorker,omitempty"`
 	Extensions         map[string]Extension         `json:"extensions,omitempty"`
 	Hooks              map[string]Webhook           `json:"webhooks,omitempty"`
 	Spaces             map[string]SpacePolicy       `json:"workspaces,omitempty"`

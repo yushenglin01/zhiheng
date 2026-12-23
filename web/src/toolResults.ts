@@ -85,3 +85,100 @@ export function parseToolResult(data: unknown): Card | undefined {
     return { type: 'products', title, items }
   }
 }
+
+function publicLink(raw: unknown) {
+  if (typeof raw !== 'string' || raw.length > 2000 || !raw.startsWith('https://') || /[\s\\]/.test(raw))
+    return
+  try {
+    const url = new URL(raw)
+    if (
+      url.port ||
+      url.username ||
+      url.password ||
+      !/^([a-z0-9-]+\.)+[a-z]{2,63}$/.test(url.hostname) ||
+      /\.(localhost|local|internal|lan|test|onion|arpa)$/.test(url.hostname)
+    )
+      return
+    return { url: url.href, host: url.hostname }
+  } catch {
+    return
+  }
+}
+type Source = { title: string; url: string; host: string }
+export function parseActionResult(data: unknown) {
+  if (!record(data)) return
+  if (
+    data.kind === 'sandbox' &&
+    ['sh', 'python'].includes(String(data.language)) &&
+    data.exitCode === 0 &&
+    typeof data.durationMs === 'number' &&
+    Number.isSafeInteger(data.durationMs) &&
+    data.durationMs >= 0
+  ) {
+    return {
+      kind: 'sandbox' as const,
+      label: data.language === 'sh' ? 'Shell' : 'Python',
+      duration: data.durationMs,
+      ...(typeof data.project === 'string' ? { project: data.project } : {}),
+      ...(typeof data.script === 'string' ? { script: data.script } : {}),
+      ...(typeof data.sourceHash === 'string' && /^[a-f0-9]{64}$/.test(data.sourceHash)
+        ? { sourceHash: data.sourceHash }
+        : {}),
+      ...(Array.isArray(data.packages) && data.packages.every((p) => typeof p === 'string')
+        ? { packages: data.packages.join(', ') }
+        : {}),
+    }
+  }
+  if (data.kind === 'web_search' && Array.isArray(data.results) && data.results.length <= 6) {
+    const sources: Source[] = []
+    for (const x of data.results) {
+      if (!record(x) || typeof x.title !== 'string' || x.title.length > 200) continue
+      const link = publicLink(x.url)
+      if (link) sources.push({ title: x.title, ...link })
+    }
+    if (sources.length) return { kind: 'web_search' as const, sources }
+  }
+  if (data.kind === 'browser' && Array.isArray(data.trace) && data.trace.length <= 8) {
+    const link = publicLink(data.url)
+    if (!link) return
+    const trace: { action: string; selector: string }[] = []
+    let upload: { file: string; destination: string; bytes: number; sha256: string } | undefined
+    for (const x of data.trace) {
+      if (
+        !record(x) ||
+        typeof x.action !== 'string' ||
+        !['click', 'read', 'wait', 'fill', 'press', 'open', 'upload'].includes(x.action) ||
+        typeof x.selector !== 'string' ||
+        x.selector.length > 240
+      )
+        return
+      if (x.action === 'upload') {
+        const destination = publicLink(x.destination)
+        if (
+          upload ||
+          !destination ||
+          typeof x.file !== 'string' ||
+          x.file.length > 180 ||
+          typeof x.bytes !== 'number' ||
+          !Number.isSafeInteger(x.bytes) ||
+          x.bytes < 1 ||
+          x.bytes > 192 * 1024 ||
+          typeof x.sha256 !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(x.sha256)
+        )
+          return
+        upload = { file: x.file, destination: destination.url, bytes: x.bytes, sha256: x.sha256 }
+      }
+      trace.push({ action: x.action, selector: x.selector })
+    }
+    return {
+      kind: 'browser' as const,
+      ...link,
+      trace,
+      upload,
+      ...(Array.isArray(data.visits) && data.visits.some((v) => record(v) && v.restored === true)
+        ? { restored: true }
+        : {}),
+    }
+  }
+}

@@ -41,10 +41,7 @@ func (r Report) pdf() ([]byte, error) {
 	var pages []string
 	var b strings.Builder
 	y := 0
-	add := func(text string, size int, color string) {
-		if len(pages) >= 100 {
-			return
-		}
+	page := func() {
 		if y < 62 {
 			if b.Len() > 0 {
 				pages = append(pages, b.String())
@@ -53,6 +50,12 @@ func (r Report) pdf() ([]byte, error) {
 			y = 765
 			fmt.Fprintf(&b, "0.28 0.30 0.78 rg 45 797 505 2 re f\nBT /F1 10 Tf 45 807 Td <%s> Tj ET\n", pdfText(fmt.Sprintf("知衡      /      内部资料                                   第 %d 页", len(pages)+1)))
 		}
+	}
+	add := func(text string, size int, color string) {
+		if len(pages) >= 100 {
+			return
+		}
+		page()
 		fmt.Fprintf(&b, "%s rg BT /F1 %d Tf 46 %d Td <%s> Tj ET\n", color, size, y, pdfText(text))
 		y -= size + 8
 	}
@@ -81,10 +84,50 @@ func (r Report) pdf() ([]byte, error) {
 	}
 	const ink = "0.1 0.14 0.25"
 	const blue = "0.22 0.26 0.69"
-	write(r.Title, 20, ink)
-	write(r.Context, 10, ink)
+	// The standard Adobe-GB1 mapping lacks these particular signs. Keep
+	// the operation explicit, rather than emitting missing-glyph boxes.
+	glyphs := strings.NewReplacer("⌈", "向上取整(", "⌉", ")", "⌊", "向下取整(", "⌋", ")", "•", "-")
+	if r.Sections[0].Brief != nil {
+		write(glyphs.Replace(r.Title), 20, ink)
+		write(strings.ReplaceAll(glyphs.Replace(r.Context), "　·　", "  /  "), 10, ink)
+	} else {
+		write(r.Title, 20, ink)
+		write(r.Context, 10, ink)
+	}
 	for i, s := range r.Sections {
 		y -= 9
+		if s.Brief != nil {
+			write(glyphs.Replace(s.Title), 14, blue)
+			for _, block := range s.Brief {
+				if !block.compactGrid() {
+					for _, line := range block.lines() {
+						write(glyphs.Replace(line), 11, ink)
+					}
+					continue
+				}
+				for line, row := range block.Rows {
+					if len(pages) >= 100 {
+						return nil, core.Bad("PDF 超过 100 页，请缩小范围")
+					}
+					page()
+					bg, fg := "0.96 0.97 1", ink
+					if line == 0 {
+						bg, fg = blue, "1 1 1"
+					} else if line%2 == 1 {
+						bg = "0.91 0.93 1"
+					}
+					fmt.Fprintf(&b, "%s rg 46 %d 500 22 re f\n", bg, y-7)
+					for j, val := range row {
+						fmt.Fprintf(&b, "%s rg BT /F1 10 Tf %d %d Td <%s> Tj ET\n", fg, 52+j*500/len(row), y, pdfText(glyphs.Replace(plainBrief(val))))
+					}
+					y -= 22
+				}
+			}
+			if len(pages) >= 100 {
+				return nil, core.Bad("PDF 超过 100 页，请缩小范围")
+			}
+			continue
+		}
 		write(fmt.Sprintf("%02d    %s", i+1, s.Title), 14, blue)
 		for _, v := range s.facts() {
 			write(v, 11, ink)
