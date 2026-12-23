@@ -23,6 +23,31 @@ export interface Team {
   canRun: boolean
   canManage: boolean
 }
+export interface CrewOptions {
+  allowed: boolean
+  models?: { id: number; name: string }[]
+  tools?: {
+    skillId: number
+    name: string
+    kind: string
+    hosts?: string[]
+    workspace?: import('./lab').WorkspacePolicy
+  }[]
+  maxActions?: number
+}
+export interface CrewStart {
+  assets?: Record<string, string>
+  key: string
+  goal: string
+  modelId: number
+  tools: number[]
+  share: boolean
+}
+export interface Crew {
+  staff: (Member & { ability: string })[]
+  revisions: number
+  delivery?: number
+}
 export interface WorkOrder {
   title: string
   agentId: number
@@ -145,6 +170,15 @@ export function tone(s: string) {
       : ''
 }
 export const teams = {
+  crewOptions: () => api<CrewOptions>('/ai/teams/autonomous'),
+  formCrew: (p: CrewStart) => api<Board>('/ai/teams/autonomous', p),
+  delivery: (id: number, format: string) =>
+    api<Blob>(
+      '/ai/team-runs/' + id + '/delivery?format=' + encodeURIComponent(format),
+      undefined,
+      'GET',
+      true,
+    ),
   list: () => api<Team[]>('/ai/teams'),
   save: (config: TeamConfig, t?: Team) =>
     api<Team>(

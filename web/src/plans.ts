@@ -38,6 +38,7 @@ export interface Plan extends Pick<
   PlanRequest,
   'lead' | 'review' | 'mode' | 'runtime' | 'maxActions' | 'summarize'
 > {
+  crew?: import('./boards').Crew
   options: (Choice & { kind: string; agent: string })[]
   round: number
   decisions: number

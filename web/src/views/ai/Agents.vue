@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ui } from '../../i18n'
+import { useRoute } from 'vue-router'
+const requestedEmployee = Number(useRoute().query.agent)
 
 import { nextTick, computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import {
@@ -39,7 +41,7 @@ import {
 } from '../../ai'
 import SandboxFiles from './SandboxFiles.vue'
 import type { Sandbox } from '../../ai'
-import { toolArguments } from '../../toolFields'
+import { toolArguments, isAction, actionSummary } from '../../toolFields'
 import ToolFields from './ToolFields.vue'
 import Threads from './Threads.vue'
 import MessageFiles from './MessageFiles.vue'
@@ -62,6 +64,10 @@ import ChatPdf from './ChatPdf.vue'
 import EmployeeFiles from './EmployeeFiles.vue'
 import AgentEditor from './AgentEditor.vue'
 import MemoryPanel from './Memory.vue'
+const GrowthHub = defineAsyncComponent(() => import('./GrowthHub.vue'))
+const Projects = defineAsyncComponent(() => import('./Projects.vue'))
+const growthOpen = ref(false),
+  projectsOpen = ref(false)
 import AnswerDownload from './AnswerDownload.vue'
 import RunResult from './RunResult.vue'
 import { useActivity, type Mode } from '../../cooperation'
@@ -650,7 +656,7 @@ async function load(active = 0) {
   }
 }
 onMounted(() => {
-  void load()
+  void load(requestedEmployee)
   void loadMedia()
 })
 async function saved(id: number) {
@@ -740,7 +746,7 @@ async function voiceSubmit(transcript: string) {
 async function send(prompt = text.value, replace?: RunDetail, voiceRequest = false) {
   if (voiceBusy.value && !voiceRequest) return
   const p = selected.value,
-    q = prompt.trim()
+    q = prompt.trim() || actionSummary(p?.extension, fields.value)
   if (!replace && skillMenu.value) return
   if (!replace && q && canQueue.value) {
     await enqueue()
@@ -783,13 +789,14 @@ async function send(prompt = text.value, replace?: RunDetail, voiceRequest = fal
         : undefined
     const run = await ai.start(p.id, {
       creation: intent ? { ...intent, confirm: true } : undefined,
-      arguments: p.extension
-        ? sandbox.value.files.length || sandbox.value.writable
-          ? { ...sandbox.value }
-          : undefined
-        : p.kind === 'tool'
-          ? toolArguments(p.params, fields.value)
-          : undefined,
+      arguments:
+        p.extension && !isAction(p.extension)
+          ? sandbox.value.files.length || sandbox.value.writable
+            ? { ...sandbox.value }
+            : undefined
+          : p.kind === 'tool'
+            ? toolArguments(p.params, fields.value, p.extension)
+            : undefined,
       question: q,
       threadId: last.value?.run.threadId,
       quoteId: replace?.run.quoteId || quote.value,
@@ -866,6 +873,16 @@ function beginTemplate(name: string) {
         <p>{{ ui('选择一位员工开始对话，数据和文档按你的权限读取。') }}</p>
       </div>
       <div class="actions">
+        <button v-if="ws.can('ai:agent:memory') || ws.can('ai:agent:evolve')" @click="growthOpen = true">
+          <NotebookPen />
+          {{ ui('记忆与技能') }}
+        </button>
+        <button
+          v-if="ws.can('ai:tool:project') && list.some((x) => x.skills.some((s) => s.extension?.workspace))"
+          @click="projectsOpen = true"
+        >
+          {{ ui('我的项目') }}
+        </button>
         <RouterLink
           v-if="selected?.canPlan && selected.run"
           :to="{ path: '/plans', query: { agent: selected.id } }"
@@ -934,7 +951,7 @@ function beginTemplate(name: string) {
           <small v-if="!shown.length" class="pad">{{ ui('没有匹配的员工。') }}</small>
         </div>
       </section>
-      <section class="panel workroom">
+      <section class="panel workroom" :class="{ actionRoom: isAction(selected.extension) }">
         <div class="panel-head">
           <div class="row">
             <span class="sys-symbol large" :class="selected.kind">
@@ -1047,7 +1064,7 @@ function beginTemplate(name: string) {
               {{ selected.requiresReview ? ui('提交后需审批') : ui('按本人权限执行') }}
             </span>
           </div>
-          <div v-if="!turns.length" class="welcome">
+          <div v-if="!turns.length && !isAction(selected.extension)" class="welcome">
             <div class="emblem" :class="selected.kind"><component :is="icons[selected.kind]" /></div>
             <h2>{{ selected.greeting || selected.name }}</h2>
             <p v-if="selected.goal || selected.note">{{ selected.goal || selected.note }}</p>
@@ -1058,7 +1075,7 @@ function beginTemplate(name: string) {
               </button>
             </div>
           </div>
-          <div v-else class="timeline">
+          <div v-else-if="turns.length" class="timeline">
             <button v-if="hasOlder" @click="earlier" :disabled="processing">
               {{ ui('展开之前的问答') }}
             </button>
@@ -1258,7 +1275,12 @@ function beginTemplate(name: string) {
                 :extension="selected.extension"
                 :disabled="processing"
               />
-              <ToolFields v-else-if="selected.params" v-model="fields" :params="selected.params" />
+              <ToolFields
+                v-else-if="selected.params"
+                v-model="fields"
+                :params="selected.params"
+                :extension="selected.extension"
+              />
             </template>
             <div class="row wrap tight" v-if="selected.kind === 'chat' && providers.length">
               <ChatCreation
@@ -1289,6 +1311,7 @@ function beginTemplate(name: string) {
             </div>
             <div class="row editor">
               <button
+                v-if="!isAction(selected.extension)"
                 class="icon"
                 :disabled="processing || pendingFile"
                 :aria-label="ui('查找技能')"
@@ -1312,25 +1335,33 @@ function beginTemplate(name: string) {
               <textarea
                 :aria-label="ui('发给数字员工')"
                 rows="2"
-                :placeholder="ui('向') + selected.name + ui('提问…')"
+                :placeholder="
+                  isAction(selected.extension)
+                    ? ui('补充审批说明（选填）')
+                    : ui('向') + selected.name + ui('提问…')
+                "
                 v-model="text"
                 :maxlength="selected.kind === 'chat' ? 4000 : selected.kind === 'knowledge' ? 500 : 700"
                 @keydown.enter.exact.prevent="!$event.isComposing && send()"
               />
               <button
-                class="primary icon"
+                class="primary"
+                :class="isAction(selected.extension) ? 'submit-action' : 'icon'"
                 :disabled="
                   voiceBusy ||
                   !!skillMenu ||
                   (processing && !canQueue) ||
-                  !text.trim() ||
+                  (!text.trim() && !isAction(selected.extension)) ||
                   pendingFile ||
                   cannotSendFiles
                 "
-                :aria-label="canQueue ? ui('追问排队') : ui('发送问题')"
+                :aria-label="
+                  isAction(selected.extension) ? ui('提交审批') : canQueue ? ui('追问排队') : ui('发送问题')
+                "
                 @click="send()"
               >
-                <Plus v-if="canQueue" />
+                <span v-if="isAction(selected.extension)">{{ ui('提交审批') }}</span>
+                <Plus v-else-if="canQueue" />
                 <LoaderCircle v-else-if="processing" class="spin" />
                 <ArrowUp v-else />
               </button>
@@ -1338,7 +1369,9 @@ function beginTemplate(name: string) {
             <small>
               {{
                 selected.requiresReview
-                  ? ui('提交的问题会展示给获授权的审批人。')
+                  ? isAction(selected.extension)
+                    ? ui('参数和说明将交给另一人审批。请勿填写密码、令牌或业务机密。')
+                    : ui('提交的问题会展示给获授权的审批人。')
                   : selected.kind === 'chat'
                     ? ui('文本由内网模型生成，重要结论请核实。')
                     : ui('运行结果仅对发起人可见。')
@@ -1352,6 +1385,8 @@ function beginTemplate(name: string) {
         </template>
       </section>
     </div>
+    <GrowthHub v-if="growthOpen" @close="growthOpen = false" />
+    <Projects v-if="projectsOpen" @close="projectsOpen = false" />
     <MemoryPanel
       v-if="memoryOpen && selected"
       :employee="selected"
@@ -1541,6 +1576,23 @@ function beginTemplate(name: string) {
   display: flex;
   flex-direction: column;
   min-height: min(700px, calc(100dvh - 205px));
+}
+.workroom.actionRoom {
+  min-height: 0;
+  align-self: start;
+  width: 100%;
+}
+.actionRoom .compose {
+  padding-top: 0;
+}
+.actionRoom .editor textarea {
+  min-height: 38px;
+  line-height: 1.4;
+}
+.actionRoom .editor .submit-action {
+  width: auto;
+  padding: 0 13px;
+  height: 38px;
 }
 .workroom > .panel-head {
   border-bottom: 1px solid var(--line);

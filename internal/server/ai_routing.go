@@ -17,6 +17,12 @@ func decodeArguments(d AgentRun, c workerConfig) (map[string]any, error) {
 			return nil, core.Denied
 		}
 	}
+	if d.Kind == "tool" && c.MCP.Extension.IsAction() {
+		if d.TokenID != nil || d.EmbedID != nil || d.FlowRunID != nil || (d.Delegation != "" && d.Delegation != "ai:team:run" && d.Delegation != "ai:goal:run" && d.Delegation != "ai:plan:run") {
+			return nil, core.Denied
+		}
+		return args, c.MCP.Extension.ValidateAction(args)
+	}
 	if d.Kind == "tool" && c.MCP.Extension != nil {
 		if len(args) > 0 && (d.BoardID != nil || d.TokenID != nil || d.FlowRunID != nil || d.Delegation != "") {
 			return nil, core.Denied

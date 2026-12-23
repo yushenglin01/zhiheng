@@ -89,10 +89,19 @@ func wordTable(b *strings.Builder, r *core.Result, metrics []core.Metric) {
 func (r Report) word() ([]byte, error) {
 	var b strings.Builder
 	b.WriteString(`<w:document xmlns:w="` + WordNamespace + `"><w:body>`)
-	paragraph(&b, "知衡    /    工作流报告", "4948C8", 21, true)
+	label := "知衡    /    工作流报告"
+	if len(r.Sections) > 0 && r.Sections[0].Brief != nil {
+		label = "知衡    /    团队交付"
+	}
+	paragraph(&b, label, "4948C8", 21, true)
 	paragraph(&b, r.Title, "162342", 39, true)
 	paragraph(&b, r.Context, "566786", 19, false)
 	for i, s := range r.Sections {
+		if s.Brief != nil {
+			paragraph(&b, s.Title, "373DA1", 27, true)
+			wordBrief(&b, s.Brief)
+			continue
+		}
 		paragraph(&b, fmt.Sprintf("%02d   %s", i+1, s.Title), "373DA1", 27, true)
 		for j, text := range s.facts() {
 			if j == 0 {

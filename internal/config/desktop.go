@@ -23,6 +23,16 @@ type DesktopProfile struct {
 // Local desktop services are never selected from the surrounding shell or
 // the server deployment's .env. Server names, user and database are fixed.
 func Desktop(data []byte, projects string) (Config, error) {
+	return desktopProfile(data, projects, false)
+}
+
+// NativeDesktop can ask the OS for a free public loopback port. The private
+// issuer, PostgreSQL and Rill ports remain fixed for the lifetime of a profile.
+func NativeDesktop(data []byte, projects string) (Config, error) {
+	return desktopProfile(data, projects, true)
+}
+
+func desktopProfile(data []byte, projects string, autoPort bool) (Config, error) {
 	var p DesktopProfile
 	bad := errors.New("本机配置无效，请核对端口、密码强度及服务设置")
 	d := json.NewDecoder(bytes.NewReader(data))
@@ -31,7 +41,10 @@ func Desktop(data []byte, projects string) (Config, error) {
 		return Config{}, bad
 	}
 	seen := map[int]bool{}
-	for _, v := range []int{p.PublicPort, p.PrivatePort, p.DatabasePort, p.RuntimePort} {
+	for i, v := range []int{p.PublicPort, p.PrivatePort, p.DatabasePort, p.RuntimePort} {
+		if i == 0 && v == 0 && autoPort {
+			continue
+		}
 		if v < 1024 || v > 65535 || seen[v] {
 			return Config{}, bad
 		}

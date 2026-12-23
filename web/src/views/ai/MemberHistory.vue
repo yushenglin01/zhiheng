@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ui } from '../../i18n'
 
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import ToolResult from './ToolResult.vue'
 import Modal from '../../components/Modal.vue'
 import QueryResult from '../../components/QueryResult.vue'
@@ -22,6 +22,9 @@ interface Replay {
   createdAt: string
 }
 const props = defineProps<{ board: Board; step: number }>()
+const control = computed(() =>
+  ['staff', 'dispatch', 'review'].includes(props.board.steps[props.step - 1]?.planRole || ''),
+)
 defineEmits<{ close: []; respond: [string] }>()
 const history = ref<Replay[]>([]),
   issue = ref('')
@@ -79,7 +82,7 @@ watch(
     </div>
     <template #footer>
       <button
-        v-if="board.steps[step - 1].state === 'waiting' && board.steps[step - 1].kind === 'chat'"
+        v-if="!control && board.steps[step - 1].state === 'waiting' && board.steps[step - 1].kind === 'chat'"
         @click="$emit('respond', 'feedback')"
       >
         {{ ui('补充派工意见') }}
@@ -91,7 +94,7 @@ watch(
         {{ ui('反馈并重试') }}
       </button>
       <button
-        v-if="board.state === 'completed' && board.share && board.steps[step - 1].kind === 'chat'"
+        v-if="!control && board.state === 'completed' && board.share && board.steps[step - 1].kind === 'chat'"
         @click="$emit('respond', 'reply')"
       >
         {{ ui('追问并同步到团队') }}

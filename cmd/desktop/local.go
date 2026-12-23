@@ -1,3 +1,5 @@
+//go:build !windows
+
 package main
 
 import (
@@ -12,22 +14,9 @@ import (
 	"syscall"
 	"time"
 
-	"zhiheng/internal/config"
 	"zhiheng/internal/runtimeapp"
 )
 
-func (p layout) settings(name string) ([]byte, error) {
-	path := filepath.Join(p.profiles, name)
-	st, e := os.Lstat(path)
-	if e != nil {
-		return nil, e
-	}
-	stat, ok := st.Sys().(*syscall.Stat_t)
-	if !ok || int(stat.Uid) != os.Geteuid() || !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 {
-		return nil, fmt.Errorf("请仅允许当前用户读写 %s", name)
-	}
-	return readLocal(path, 2<<20)
-}
 func (p layout) mode(selected string) (string, error) {
 	if selected == "" {
 		raw, e := p.settings("mode")
@@ -52,27 +41,6 @@ func (p layout) setMode(name string) error {
 		return e
 	}
 	return replace(filepath.Join(p.profiles, "mode"), []byte(name+"\n"), 0600)
-}
-func (p layout) localConfig() (config.Config, error) {
-	data, e := p.settings("local.json")
-	if e != nil {
-		return config.Config{}, errors.New("请准备仅本人可读的本机配置 local.json")
-	}
-	projects := filepath.Join(p.profiles, "local-projects")
-	cfg, e := config.Desktop(data, projects)
-	if e != nil {
-		return cfg, e
-	}
-	if e = os.MkdirAll(projects, 0700); e != nil {
-		return cfg, e
-	}
-	for _, dir := range []string{p.profiles, projects} {
-		st, e := os.Lstat(dir)
-		if e != nil || !st.IsDir() || st.Mode().Perm()&0077 != 0 {
-			return cfg, errors.New("本机工作目录应为个人独享的普通目录")
-		}
-	}
-	return cfg, nil
 }
 func browserEnvironment() []string {
 	var out []string

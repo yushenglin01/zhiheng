@@ -197,7 +197,9 @@ async function start() {
         task: {
           ...o.task,
           question: o.task.question || d.goal,
-          arguments: skill(o.task)?.params ? toolArguments(skill(o.task)!.params, args.value[i]) : undefined,
+          arguments: skill(o.task)?.params
+            ? toolArguments(skill(o.task)?.params, args.value[i], skill(o.task)?.extension)
+            : undefined,
         },
       })),
     })
@@ -392,7 +394,12 @@ async function start() {
           </label>
         </div>
       </div>
-      <ToolFields v-if="skill(o.task)?.params" :params="skill(o.task)!.params!" v-model="args[i]" />
+      <ToolFields
+        v-if="skill(o.task)?.params"
+        :params="skill(o.task)!.params!"
+        :extension="skill(o.task)?.extension"
+        v-model="args[i]"
+      />
     </section>
     <button type="button" v-if="draft.options.length < 8" @click="add">
       <Plus />

@@ -26,6 +26,8 @@ import Modal from '../../components/Modal.vue'
 import ToolResult from './ToolResult.vue'
 import GoalArtifacts from './GoalArtifacts.vue'
 import MemberHistory from './MemberHistory.vue'
+import CrewProgress from './CrewProgress.vue'
+import TeamDocument from './TeamDocument.vue'
 const artifact = ref(0),
   historyStep = ref(0)
 function respond(action: string) {
@@ -45,11 +47,16 @@ const b = ref<Board>(),
   member = ref(0),
   tab = ref('tasks')
 const selected = ref<{ action: string; step: number }>()
-const crew = computed(
-  () =>
-    props.teams?.find((t) => t.id === b.value?.teamId && t.revision === b.value?.teamRevision && t.canRun)
-      ?.config,
-)
+const crew = computed(() => {
+  const board = b.value
+  const current = props.teams?.find(
+    (t) => t.id === board?.teamId && t.revision === board?.teamRevision && t.canRun,
+  )
+  if (current) return current.config
+  if (board?.planning?.crew)
+    return { members: board.planning.crew.staff, leadId: board.planning.lead?.agentId, coordinator: true }
+  return undefined
+})
 const total = computed(() => b.value?.steps.filter((s) => s.state === 'accepted').length ?? 0)
 const active = computed(
   () => !!b.value && !['completed', 'cancelled', 'denied', 'expired'].includes(b.value.state),
@@ -190,6 +197,7 @@ function intervene(action: string, step: number) {
         </small>
         <slot :board="b" :reload="refresh" />
       </section>
+      <CrewProgress v-if="b.planning?.crew" :board="b" :answers="answers" />
       <div class="tabs">
         <button :class="{ selected: tab === 'tasks' }" @click="tab = 'tasks'">
           <ListChecks />
@@ -221,16 +229,22 @@ function intervene(action: string, step: number) {
               {{ ui('依据前序第 {0} 行，再按 {1} 分组', s.drill.row, s.drill.group) }}
             </div>
             <small v-if="s.planRole === 'decision'">{{ ui('按候选范围与执行预算校验本轮决策') }}</small>
+            <small v-else-if="s.planRole === 'staff'">{{ ui('按目标设计新岗位，限已授权的技能范围') }}</small>
+            <small v-else-if="s.planRole === 'dispatch'">
+              {{ ui('根据已有结果选择执行成员和工具参数') }}
+            </small>
+            <small v-else-if="s.planRole === 'review'">{{ ui('核对目标、成稿及执行证据') }}</small>
             <p v-else-if="s.task.question !== s.task.title">{{ s.task.question }}</p>
           </div>
           <details v-if="s.planRole === 'action' && s.task.arguments && Object.keys(s.task.arguments).length">
-            <summary>{{ ui('固定工具参数') }}</summary>
+            <summary>{{ b.planning?.crew ? ui('主管拟定的工具参数') : ui('固定工具参数') }}</summary>
             <pre class="answer">{{ JSON.stringify(s.task.arguments, null, 2) }}</pre>
           </details>
           <p v-if="s.feedback">{{ ui('修改意见 · {0}', s.feedback) }}</p>
           <p v-if="s.issue" class="alert bad">{{ s.issue }}</p>
           <template v-if="answers[i + 1]">
-            <p class="answer">{{ answers[i + 1].text }}</p>
+            <TeamDocument v-if="answers[i + 1].brief" :answer="answers[i + 1]" />
+            <p class="answer" v-else>{{ answers[i + 1].text }}</p>
             <ToolResult v-if="answers[i + 1].structured != null" :data="answers[i + 1].structured" />
             <QueryResult v-if="answers[i + 1].result" :data="answers[i + 1].result!" report initial-chart />
             <SearchResults
@@ -260,7 +274,7 @@ function intervene(action: string, step: number) {
             </button>
           </div>
           <div v-if="active && ['inspect', 'blocked', 'waiting'].includes(s.state)" class="actions">
-            <button v-if="crew" @click="intervene('reassign', i + 1)">
+            <button v-if="crew && !(b.planning?.crew && s.planRole)" @click="intervene('reassign', i + 1)">
               <UserRoundCog />
               {{ ui('改派') }}
             </button>

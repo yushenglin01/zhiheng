@@ -3,6 +3,9 @@
 
 import base64
 import qa_channels
+import qa_crew
+import qa_growth
+import sys
 import qa_native
 import qa_a2a
 import qa_onboarding
@@ -33,6 +36,7 @@ cert = root / "qa"
 issuer = "https://fixture:9443"
 external = "https://platform.test"
 key = secrets.token_hex(36)
+source_app = "--crew" in sys.argv or "--source-app" in sys.argv
 
 
 def media_services():
@@ -189,17 +193,27 @@ def prepare():
             }
         )
     )
+    if "--crew" in sys.argv:
+        services_file = root / "secrets/services.json"
+        services = json.loads(services_file.read_text())
+        services["extensions"]["test_lab"] = dict(protocol="sandbox",name="测试计算器",version="1",workspace={})
+        services["toolWorker"] = dict(key=secrets.token_hex(32))
+        services_file.write_text(json.dumps(services))
     scan=cert/"policies"
     scan.mkdir(exist_ok=True)
     (scan/"first.md").write_text("SYNC-9083 报销凭证")
     (scan/"bad.txt").write_bytes(b"\x00")
     (root / "compose.yaml").write_text(distribution_compose())
+    if source_app:
+        subprocess.run(["go","build","-tags","nomsgpack","-trimpath","-buildvcs=false","-o",str(cert/"platform"),"./cmd/platform"],
+                       cwd=ROOT, check=True, env=dict(ENV,GOOS="linux",GOARCH="amd64",CGO_ENABLED="0"))
     (root / "compose.override.yaml").write_text(f"""services:
   app:
     environment:
       SSL_CERT_FILE: /etc/zhiheng/issuer.pem
     volumes:
       - ./qa/test.pem:/etc/zhiheng/issuer.pem:ro
+      {"- ./qa/platform:/platform:ro" if source_app else ""}
       - ./qa/policies:/mnt/zhiheng/library/inbox:ro
       - ./qa/local.wasm:/opt/zhiheng/tools/local.wasm:ro
       - ./qa/coding.wasm:/opt/zhiheng/tools/coding.wasm:ro
@@ -1235,6 +1249,7 @@ def verify_assistants(admin):
     x,path=goal("保持不变",4,"blocked")
     assert x["policy"]["modelCalls"]==2 and "未变化" in x["steps"][0]["issue"]
     passed("目标按模型请求预算暂停与续跑、按输出内容验收、重复产物自动中止修订")
+    qa_crew.verify(admin, profile["id"])
 
 
 def verify_folders(admin,user):
@@ -1326,6 +1341,12 @@ def verify():
     admin = guest.login("admin", initial)
     fresh = secrets.token_hex(18)
     qa_onboarding.verify(LocalClient,admin,initial,fresh)
+    if "--crew" in sys.argv:
+        model = admin.call("/ai/models", {"name":"联调模型","code":"crew_trial","active":True,"provider":"office"})
+        completed = qa_crew.verify(admin, model["id"])
+        member = qa_crew.rejection(admin, LocalClient, model["id"])
+        qa_growth.verify(admin, member, completed)
+        return
     account = {
         "login": "sso.demo",
         "name": "内网联调",

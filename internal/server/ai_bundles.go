@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -16,6 +17,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 	"gorm.io/gorm"
+	"zhiheng/internal/config"
 	"zhiheng/internal/core"
 	"zhiheng/internal/extensions"
 )
@@ -36,7 +38,7 @@ func (b skillBundle) valid() error {
 		name := strings.ToLower(k)
 		total += len(v)
 		if !core.Text(k, 180) || !utf8.ValidString(v) || strings.ContainsRune(v, 0) || len(v) > 16<<10 || total > 192<<10 || names[name] || !safeSkillPath(k) {
-			return core.Bad("只接受不重复的说明、模板和参考文本，每份 16 KB，合计 192 KB")
+			return core.Bad("请检查说明、模板、参考资料和 scripts 下的 Python / Shell 脚本，单件 16 KB，合计 192 KB")
 		}
 		names[name] = true
 	}
@@ -64,7 +66,14 @@ func (b skillBundle) valid() error {
 	}
 	return nil
 }
+
+var scriptPath = regexp.MustCompile(`^scripts/[a-zA-Z0-9_][a-zA-Z0-9_./-]{0,130}\.(py|sh)$`)
+
+func scriptFile(p string) bool { return config.LabPath(p) && scriptPath.MatchString(p) }
 func safeSkillPath(p string) bool {
+	if scriptFile(p) {
+		return true
+	}
 	if !validSkillPath(p) {
 		return false
 	}
@@ -118,7 +127,7 @@ func unpackSkill(raw []byte) (skill, error) {
 		if !strings.HasPrefix(f.Name, root) || f.Flags&1 != 0 || !utf8.ValidString(f.Name) || strings.ContainsAny(f.Name, "\\:") || strings.HasPrefix(f.Name, "/") || strings.Contains(f.Name, "..") || f.UncompressedSize64 > uint64(budget) {
 			return s, bad
 		}
-		if f.FileInfo().IsDir() && (name == "" || (strings.HasPrefix(name, "references/") || strings.HasPrefix(name, "templates/")) && validSkillPath(strings.TrimSuffix(name, "/"))) {
+		if f.FileInfo().IsDir() && (name == "" || (strings.HasPrefix(name, "references/") || strings.HasPrefix(name, "templates/") || strings.HasPrefix(name, "scripts/")) && validSkillPath(strings.TrimSuffix(name, "/"))) {
 			continue
 		}
 		if !f.Mode().IsRegular() || seen[name] || name != "SKILL.md" && name != "transform.wasm" && !safeSkillPath(name) && !skillAssetPath(name) {

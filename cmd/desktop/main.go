@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Command desktop installs a per-user Linux application for an internal
 // deployment. The organization's current Chromium provides the application
 // window and OS certificate store. No general-purpose shell is started.
@@ -8,10 +10,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
-	"net"
-	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,11 +18,7 @@ import (
 	"syscall"
 	"time"
 	"zhiheng/internal/config"
-	"zhiheng/internal/extensions"
-	"zhiheng/internal/netpolicy"
 )
-
-func validOrigin(input string) bool { return netpolicy.Origin(input, true) }
 
 func browser() (string, error) {
 	for _, name := range []string{"chromium", "chromium-browser", "google-chrome-stable", "google-chrome", "microsoft-edge-stable"} {
@@ -34,41 +28,6 @@ func browser() (string, error) {
 		}
 	}
 	return "", errors.New("请由管理员安装 Chromium、Chrome 或 Edge")
-}
-func private(ctx context.Context, origin string) error {
-	if !validOrigin(origin) {
-		return errors.New("平台地址格式无效")
-	}
-	u, _ := url.Parse(origin)
-	ips, e := net.DefaultResolver.LookupNetIP(ctx, "ip", u.Hostname())
-	if e != nil || len(ips) == 0 {
-		return errors.New("无法解析平台地址，请检查内网 DNS")
-	}
-	for _, ip := range ips {
-		if !netpolicy.Allowed(ip) {
-			return errors.New("平台地址含有非内网地址，已停止启动")
-		}
-	}
-	return nil
-}
-func check(ctx context.Context, origin string) error {
-	if e := private(ctx, origin); e != nil {
-		return e
-	}
-	req, e := http.NewRequestWithContext(ctx, "GET", origin+"/readyz", nil)
-	if e != nil {
-		return e
-	}
-	res, e := netpolicy.Client(8 * time.Second).Do(req)
-	if e != nil {
-		return fmt.Errorf("检查服务失败 %w", e)
-	}
-	defer res.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 1024))
-	if res.StatusCode != 200 {
-		return fmt.Errorf("服务未就绪，HTTP %d", res.StatusCode)
-	}
-	return nil
 }
 func (p layout) arguments(origin, page string) ([]string, error) {
 	paths := map[string]string{"home": "/", "ask": "/ask", "agents": "/agents"}
@@ -97,7 +56,7 @@ func run() error {
 	remove := flag.Bool("uninstall", false, "删除当前用户的程序和菜单项，保留浏览器配置")
 	flag.Parse()
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
-		return errors.New("需要 Linux amd64 桌面环境")
+		return errors.New("此安装命令适用于 Linux amd64 桌面环境")
 	}
 	if os.Geteuid() == 0 {
 		return errors.New("请使用普通桌面用户运行")
@@ -199,21 +158,4 @@ func run() error {
 		}
 	}
 	return syscall.Exec(b, append([]string{b}, args...), browserEnvironment())
-}
-func main() {
-	if len(os.Args) == 4 && (os.Args[1] == "mcp-stdio" || os.Args[1] == "extension-stdio") {
-		if os.Geteuid() == 0 || extensions.Stdio(os.Args[2], os.Args[3]) != nil {
-			os.Exit(1)
-		}
-		return
-	}
-	if e := run(); e != nil {
-		fmt.Fprintln(os.Stderr, e)
-		if os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != "" {
-			if path, err := exec.LookPath("zenity"); err == nil && filepath.IsAbs(path) {
-				_ = exec.Command(path, "--error", "--no-markup", "--title=知衡", "--text="+e.Error()).Run()
-			}
-		}
-		os.Exit(1)
-	}
 }

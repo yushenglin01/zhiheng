@@ -9,12 +9,14 @@ import (
 )
 
 type extensionInfo struct {
-	Name       string `json:"name"`
-	Version    string `json:"version"`
-	Protocol   string `json:"protocol"`
-	Runtime    string `json:"runtime"`
-	ReadFiles  bool   `json:"readFiles"`
-	WriteFiles bool   `json:"writeFiles"`
+	Workspace  *config.ActionSpace `json:"workspace,omitempty"`
+	Name       string              `json:"name"`
+	Version    string              `json:"version"`
+	Protocol   string              `json:"protocol"`
+	Runtime    string              `json:"runtime"`
+	Hosts      []string            `json:"hosts,omitempty"`
+	ReadFiles  bool                `json:"readFiles"`
+	WriteFiles bool                `json:"writeFiles"`
 }
 
 func extInfo(p *config.Extension) *extensionInfo {
@@ -25,7 +27,10 @@ func extInfo(p *config.Extension) *extensionInfo {
 	if p.Socket != "" {
 		runtime = "隔离进程"
 	}
-	return &extensionInfo{p.Name, p.Version, p.Protocol, runtime, p.ReadFiles, p.WriteFiles}
+	if p.IsAction() {
+		runtime = map[string]string{"web_search": "Exa", "browser": "Chromium", "sandbox": "Docker"}[p.Protocol]
+	}
+	return &extensionInfo{Workspace: p.Workspace, Name: p.Name, Version: p.Version, Protocol: p.Protocol, Runtime: runtime, Hosts: p.Hosts, ReadFiles: p.ReadFiles, WriteFiles: p.WriteFiles}
 }
 
 func extensionFiles(u core.Actor, id int64) bool {

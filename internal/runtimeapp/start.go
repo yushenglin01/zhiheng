@@ -16,6 +16,16 @@ import (
 )
 
 func Serve(parent context.Context, cfg config.Config, bound chan<- struct{}) error {
+	return serve(parent, cfg, bound, nil)
+}
+
+// ServeDesktop reports the actual bound URL only after both HTTP servers
+// have started. Binding :0 once avoids racing another process for a free port.
+func ServeDesktop(parent context.Context, cfg config.Config, started chan<- string) error {
+	return serve(parent, cfg, nil, started)
+}
+
+func serve(parent context.Context, cfg config.Config, bound chan<- struct{}, started chan<- string) error {
 	ctx, stop := context.WithCancel(parent)
 	defer stop()
 	publicListener, e := net.Listen("tcp", cfg.Addr)
@@ -23,6 +33,10 @@ func Serve(parent context.Context, cfg config.Config, bound chan<- struct{}) err
 		return e
 	}
 	defer publicListener.Close()
+	if started != nil {
+		cfg.Addr = publicListener.Addr().String()
+		cfg.PublicURL = "http://" + cfg.Addr
+	}
 	privateListener, e := net.Listen("tcp", cfg.PrivateAddr)
 	if e != nil {
 		return e
@@ -44,7 +58,7 @@ func Serve(parent context.Context, cfg config.Config, bound chan<- struct{}) err
 	}
 	errs := make(chan error, 2)
 	run := func(l net.Listener, addr string, h http.Handler) *http.Server {
-		if bound != nil {
+		if bound != nil || started != nil {
 			h = hostOnly(addr, h)
 		}
 		s := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 8 * time.Second, ReadTimeout: 55 * time.Second, WriteTimeout: 95 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 16}
@@ -57,6 +71,12 @@ func Serve(parent context.Context, cfg config.Config, bound chan<- struct{}) err
 	go func() { defer close(done); app.Work(ctx) }()
 	if bound != nil {
 		close(bound)
+	}
+	if started != nil {
+		select {
+		case started <- cfg.PublicURL:
+		case <-ctx.Done():
+		}
 	}
 	slog.Info("ZhiHeng online", "version", config.Version, "demo", cfg.Demo)
 	select {

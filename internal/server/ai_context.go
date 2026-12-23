@@ -31,6 +31,9 @@ func (a *App) validateChatSources(db *gorm.DB, u core.Actor, d AgentRun) error {
 	}
 	seen := map[string]bool{}
 	check := func(r AgentRun) error {
+		if _, e := readGrowth(db, u, r); e != nil {
+			return e
+		}
 		if r.ID != d.ID && r.FactCount > 0 {
 			if _, e := a.recallFacts(db, u, r); e != nil {
 				return e
@@ -69,7 +72,7 @@ func (a *App) validateChatSources(db *gorm.DB, u core.Actor, d AgentRun) error {
 	var history []AgentRun
 	if err := db.Raw(ancestors+`SELECT r.id,r.thread_id,r.previous_id,r.user_id,r.user_revision,r.agent_id,r.agent_revision,r.model_revision,
    r.skill_id,r.skill_name,r.skill_revision,r.kind,r.provider_version,r.delegation,r.board_id,r.embed_id,r.token_id,r.override_id,
-   r.memory_refs,r.fact_refs,r.fact_count,r.flow_run_id,r.source_id,r.release_id,r.file_stamp,r.file_count,r.file_route
+   r.memory_refs,r.fact_refs,r.fact_count,r.shared_count,r.personal_skill_id,r.growth_refs,r.study_id,r.flow_run_id,r.source_id,r.release_id,r.file_stamp,r.file_count,r.file_route
  FROM chain c JOIN ai_runs r ON r.id=c.id LEFT JOIN ai_threads t ON t.id=r.thread_id
  WHERE NOT r.hidden AND r.state='succeeded' AND (r.thread_id IS NULL OR t.state<>'trash') ORDER BY r.id DESC`, *d.PreviousID).Scan(&history).Error; err != nil {
 		return err

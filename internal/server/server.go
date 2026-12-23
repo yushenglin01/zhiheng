@@ -29,6 +29,7 @@ import (
 )
 
 type App struct {
+	toolWorker    *toolWorker
 	nativeBots    sync.Map
 	factSync      sync.Mutex
 	registry      atomic.Pointer[connectionSnapshot]
@@ -63,7 +64,7 @@ func New(db *gorm.DB, c config.Config, engine *rill.Client) *App {
 	return a
 }
 func newRuntime(db *gorm.DB, c config.Config, engine *rill.Client) *App {
-	return &App{probeQueue: make(chan struct{}, 1), planners: planning.NewRegistry(), streamSlots: make(chan struct{}, 48), DB: db, Cfg: c, Rill: engine, identities: identitySources(c), querySlots: make(chan struct{}, 16), queryQueue: make(chan struct{}, 64)}
+	return &App{toolWorker: newToolWorker(c.Services.ToolWorker), probeQueue: make(chan struct{}, 1), planners: planning.NewRegistry(), streamSlots: make(chan struct{}, 48), DB: db, Cfg: c, Rill: engine, identities: identitySources(c), querySlots: make(chan struct{}, 16), queryQueue: make(chan struct{}, 64)}
 }
 
 type request struct {
@@ -238,6 +239,9 @@ func (a *App) routes() http.Handler {
 				return
 			}
 			size := int64(256 << 10)
+			if c.Request.URL.Path == "/api/tool-worker/result" || c.Request.URL.Path == "/api/ai/lab/projects" {
+				size = 1 << 20
+			}
 			if c.Request.URL.Path == "/api/ai/files/preview" || c.Request.URL.Path == "/api/ai/media" || c.Request.URL.Path == "/api/ai/content/images" {
 				size = 5 << 20
 			}
@@ -269,6 +273,9 @@ func (a *App) routes() http.Handler {
 		}
 		c.Next()
 	})
+	if a.spaceID == 0 && a.toolWorker != nil {
+		g.POST("/api/tool-worker/:op", a.toolWorker.handle)
+	}
 	g.GET("/livez", func(c *gin.Context) { c.JSON(200, obj{"status": "ok"}) })
 	g.GET("/readyz", func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)

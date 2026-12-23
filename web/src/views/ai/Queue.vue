@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ui } from '../../i18n'
+import { actionNote } from '../../toolFields'
 
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -32,6 +33,9 @@ const items = ref<Run[]>([]),
   search = ref(''),
   state = ref(''),
   all = ref(false)
+const reviewArgs = computed<Record<string, unknown>>(() =>
+  decision.value?.arguments ? JSON.parse(decision.value.arguments) : {},
+)
 const list = computed(() =>
   items.value.filter((v) =>
     [v.agentName, v.userName, v.skillName, v.requestId, v.id]
@@ -52,6 +56,11 @@ async function load(quiet = false) {
       : ai.runs('?all=' + (all.value ? '1' : '0') + '&state=' + state.value))
     if (t !== request) return
     items.value = data
+    if (review && decision.value) {
+      const open = decision.value.id
+      const latest = data.find((v) => v.id === open)
+      if (latest?.workspaceReview) decision.value = latest
+    }
     error.value = ''
     if (current.value && waiting(current.value.run)) {
       const id = current.value.run.id
@@ -286,7 +295,36 @@ async function cancel(item: Run) {
           }}
         </div>
         <div v-if="decision.toolName" class="sys-box pad stack tight">
-          <b>{{ ui('只读工具 · {0} · v{1}', decision.toolName, decision.toolRevision) }}</b>
+          <b>{{ ui('工具 · {0} · v{1}', decision.toolName, decision.toolRevision) }}</b>
+          <small v-if="decision.action">{{ actionNote(decision.action, !!decision.workspaceReview) }}</small>
+          <template v-if="decision.workspaceReview">
+            <small v-if="decision.workspaceReview.stale" class="bad">
+              {{ ui('资源版本已变化，请驳回后重新提交。') }}
+            </small>
+            <small v-if="reviewArgs.profile">{{ ui('登录会话') }} · {{ reviewArgs.profile }}</small>
+            <small v-if="reviewArgs.project">{{ ui('项目与版本') }} · {{ reviewArgs.project }}</small>
+            <small v-if="decision.workspaceReview.count !== undefined">
+              {{ ui('项目共 {0} 个文件', decision.workspaceReview.count) }}
+            </small>
+            <template v-if="decision.workspaceReview.pins">
+              <b>{{ ui('已固定的依赖') }}</b>
+              <small
+                v-for="(hash, spec) in decision.workspaceReview.pins"
+                :key="spec"
+                style="overflow-wrap: anywhere"
+              >
+                {{ spec }} · SHA-256 · {{ hash }}
+              </small>
+            </template>
+            <small v-if="decision.workspaceReview.sha256" style="overflow-wrap: anywhere">
+              <span v-if="decision.workspaceReview.size">{{ decision.workspaceReview.size }} B ·</span>
+              SHA-256 · {{ decision.workspaceReview.sha256 }}
+            </small>
+            <details v-if="decision.workspaceReview.source">
+              <summary>{{ ui('核对脚本源码') }}</summary>
+              <pre class="answer">{{ decision.workspaceReview.source }}</pre>
+            </details>
+          </template>
           <small>{{ ui('登录账号 {0} · 所在部门 {1}', decision.login, decision.department) }}</small>
         </div>
         <button v-if="decision.fileCount" @click="showFiles = true">
@@ -308,7 +346,33 @@ async function cancel(item: Run) {
         </p>
         <template v-if="decision.arguments">
           <b>{{ ui('提交参数') }}</b>
-          <pre class="request">{{ JSON.stringify(JSON.parse(decision.arguments), null, 2) }}</pre>
+          <template v-if="decision.action === 'sandbox'">
+            <template v-if="reviewArgs.script">
+              <b>{{ ui('技能包脚本') }}</b>
+              <code class="request" dir="ltr">{{ reviewArgs.script }}</code>
+            </template>
+            <template v-else>
+              <b>{{ reviewArgs.language === 'sh' ? 'Shell' : 'Python' }}</b>
+              <pre class="request" dir="ltr">{{ reviewArgs.code }}</pre>
+            </template>
+            <template v-if="reviewArgs.argv">
+              <b>{{ ui('脚本参数') }}</b>
+              <pre class="request" dir="ltr">{{ JSON.stringify(reviewArgs.argv, null, 2) }}</pre>
+            </template>
+            <template v-if="reviewArgs.stdin">
+              <b>{{ ui('标准输入') }}</b>
+              <pre class="request">{{ reviewArgs.stdin }}</pre>
+            </template>
+          </template>
+          <template v-else-if="decision.action === 'web_search'">
+            <div class="request">{{ reviewArgs.query }}</div>
+            <small>{{ ui('结果条数') }} · {{ reviewArgs.limit ?? 4 }}</small>
+          </template>
+          <template v-else-if="decision.action === 'browser'">
+            <div class="request">{{ reviewArgs.url }}</div>
+            <pre v-if="reviewArgs.steps" class="request">{{ JSON.stringify(reviewArgs.steps, null, 2) }}</pre>
+          </template>
+          <pre v-else class="request">{{ JSON.stringify(reviewArgs, null, 2) }}</pre>
         </template>
         <template v-if="decision.execution && decision.execution !== decision.input">
           <b>{{ ui('套用模板后的内容') }}</b>
@@ -354,7 +418,11 @@ async function cancel(item: Run) {
       <template #footer>
         <button :disabled="saving" @click="decision = undefined">{{ ui('返回') }}</button>
         <button :disabled="saving" class="danger" @click="decide('reject')">{{ ui('驳回') }}</button>
-        <button :disabled="saving" class="primary" @click="decide('approve')">
+        <button
+          :disabled="saving || decision.workspaceReview?.stale"
+          class="primary"
+          @click="decide('approve')"
+        >
           <Check />
           {{ ui('批准执行') }}
         </button>

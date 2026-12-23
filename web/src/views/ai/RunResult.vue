@@ -75,6 +75,11 @@ function select(e: Event) {
         {{ ui('{0} 已识别 {1} 份附件', data.answer.route.model, data.answer.route.count) }}
       </span>
       <span v-if="data.run.switched" class="tag warn">{{ ui('已切换备用模型') }}</span>
+      <span v-if="data.run.sharedCount" class="tag">{{ ui('长期记忆 {0} 条', data.run.sharedCount) }}</span>
+      <span v-if="data.run.personalSkillId" class="tag">
+        {{ ui('应用个人技能 #{0}', data.run.personalSkillId) }}
+      </span>
+      <span v-if="data.run.studyId" class="tag">{{ ui('技能提炼') }} #{{ data.run.studyId }}</span>
       <span v-if="data.run.factCount" class="tag">{{ ui('召回 {0} 条记忆', data.run.factCount) }}</span>
       <span v-if="data.run.memoryCount" class="tag">{{ ui('使用 {0} 条偏好', data.run.memoryCount) }}</span>
       <small>{{ dateTime(data.run.createdAt) }} · #{{ data.run.id }}</small>

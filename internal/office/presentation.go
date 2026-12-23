@@ -134,6 +134,48 @@ func metricPage(p *slide, v *core.Result, m core.Metric, offset int) {
 		p.text(745, y, 170, 34, 14, ink, wordNumber(row, m), true)
 	}
 }
+func briefGridSlide(s Section, number int) *slide {
+	rows := 0
+	grid := false
+	for _, block := range s.Brief {
+		if block.compactGrid() {
+			rows += len(block.Rows)
+			grid = true
+		} else {
+			rows += len(wrapNotes(block.lines()))
+		}
+	}
+	if !grid || rows > 10 {
+		return nil
+	}
+	p := &slide{}
+	p.page(s.Title, s.Context, number)
+	y := 106
+	for _, block := range s.Brief {
+		if !block.compactGrid() {
+			for _, line := range wrapNotes(block.lines()) {
+				p.text(44, y, 870, 34, 15, ink, line, false)
+				y += 36
+			}
+			continue
+		}
+		for i, row := range block.Rows {
+			bg, fg := "F5F6FF", ink
+			if i == 0 {
+				bg, fg = brand, "FFFFFF"
+			} else if i%2 == 1 {
+				bg = "E9ECFC"
+			}
+			p.rect(44, y, 870, 35, bg)
+			for j, cell := range row {
+				p.text(54+j*870/len(row), y, 870/len(row)-18, 35, 14, fg, plainBrief(cell), i == 0)
+			}
+			y += 36
+		}
+	}
+	return p
+}
+
 func (r Report) slides() ([]byte, error) {
 	cover := &slide{}
 	cover.rect(0, 0, 960, 540, "F5F6FF")
@@ -150,6 +192,13 @@ func (r Report) slides() ([]byte, error) {
 	}
 	pages := []*slide{cover}
 	for _, s := range r.Sections {
+		if p := briefGridSlide(s, len(pages)+1); p != nil {
+			if len(pages) >= 100 {
+				return nil, core.Bad("演示文稿超过 100 页，请精简后导出")
+			}
+			pages = append(pages, p)
+			continue
+		}
 		note := s.facts()
 		if v := s.Result; v != nil {
 			subtitle := v.Plan.From + " 至 " + v.Plan.To + " · " + v.Scope + " · " + v.SourceName + fmt.Sprintf(" v%d", v.Version)
@@ -168,10 +217,10 @@ func (r Report) slides() ([]byte, error) {
 				}
 			}
 		}
-		if len(note) > 0 && note[0] == s.Context {
+		if s.Brief == nil && len(note) > 0 && note[0] == s.Context {
 			note = note[1:]
 		}
-		if s.Question == "" && len(note) > 0 {
+		if s.Brief == nil && s.Question == "" && len(note) > 0 {
 			note = note[1:]
 		}
 		lines := wrapNotes(note)

@@ -67,6 +67,7 @@ type planRequest struct {
 	Options     []planChoice `json:"options"`
 }
 type planConfig struct {
+	Crew       *crewPolicy   `json:"crew,omitempty"`
 	Runtime    string        `json:"runtime"`
 	Mode       string        `json:"mode"`
 	Phase      string        `json:"phase"`
@@ -121,6 +122,10 @@ func (b board) planAccess(u core.Actor) bool {
 	p := b.Planning
 	if p == nil {
 		return b.Kind != "plan"
+	}
+	if p.Crew != nil {
+		return b.Kind == "team" && b.TeamID != nil && b.Share && p.Runtime == "crew" &&
+			p.MaxActions == crewMaxActions && p.Lead != nil && p.Crew.allowed(u)
 	}
 	if b.Kind != "plan" || len(p.Options) == 0 || len(p.Options) > 8 || p.MaxActions < 1 || p.MaxActions > bindingCapacity(p.Options) {
 		return false
@@ -203,7 +208,7 @@ func (a *App) newPlan(r *request) (any, error) {
 }
 func (a *App) swapPlanner(tx *gorm.DB, b *board, u core.Actor, rt string) error {
 	p := b.Planning
-	if p == nil || b.State != "paused" || p.Runtime == rt || p.Phase == "summary" || p.Phase == "finished" || slices.ContainsFunc(b.Steps, func(s workStep) bool {
+	if b.Kind != "plan" || p == nil || b.State != "paused" || p.Runtime == rt || p.Phase == "summary" || p.Phase == "finished" || slices.ContainsFunc(b.Steps, func(s workStep) bool {
 		return s.State == "queued" || s.State == "running" || s.State == "pending" || s.State == "inspect" || s.State == "blocked"
 	}) {
 		return core.Conflict

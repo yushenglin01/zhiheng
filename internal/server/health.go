@@ -134,11 +134,11 @@ func (a *App) probeServices(ctx context.Context, u core.Actor, cause string, too
 					c := a.services().MCP[v.Service]
 					res = agent.Probe{State: "down", Detail: "服务或工具未登记，请核对授权清单"}
 					if a.knownTool(v) && store.Fresh(a.DB.WithContext(once), u) == nil {
-						_, err := (agent.PrivateTools{Service: c}).Invoke(once, agent.ToolRequest{User: u, Name: v.Remote, CheckOnly: true})
+						_, err := a.invokeTool(once, c, agent.ToolRequest{User: u, Name: v.Remote, CheckOnly: true})
 						if err == nil {
-							res = agent.Probe{State: "ok", Detail: "工具声明、参数和只读权限校验通过"}
+							res = agent.Probe{State: "ok", Detail: "工具声明和服务握手校验通过"}
 						} else {
-							res = agent.Probe{State: "down", Detail: "工具握手失败，请核对只读声明、参数和权限"}
+							res = agent.Probe{State: "down", Detail: "工具握手失败，请核对服务、参数和权限"}
 							if c.Endpoint != "" && c.Extension == nil {
 								if x := agent.ProbeMCPTransport(once, c); x.State == "down" || x.State == "cooldown" {
 									res = x
