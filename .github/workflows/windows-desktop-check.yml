@@ -1,0 +1,52 @@
+name: Zhiheng Windows desktop acceptance
+on:
+  push:
+    branches: [codex/team-desktop]
+    paths: [.github/workflows/windows-desktop-check.yml]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm --prefix web ci --no-fund --no-audit
+      - run: npm --prefix web run build
+      - run: npm --prefix desktop ci --ignore-scripts --no-fund --no-audit
+      - run: node --test desktop/tests/policy.test.cjs
+      - name: Build the native x64 client and installer
+        run: node desktop/scripts/build.cjs windows-amd64
+      - name: Verify archives and run installed client with loopback fixtures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = Join-Path $PWD 'artifacts\desktop\Zhiheng-1.4.0-Windows-x64'
+          foreach ($suffix in '.zip', '.exe') {
+            $file = $base + $suffix
+            $expected = (Get-Content "$file.sha256").Split(' ')[0]
+            if ((Get-FileHash -Algorithm SHA256 $file).Hash -ne $expected) { throw "Artifact mismatch $suffix" }
+          }
+          $target = Join-Path $env:RUNNER_TEMP 'zhiheng-installed'
+          $installer = Start-Process -FilePath "$base.exe" -ArgumentList '/S','/currentuser',"/D=$target" -PassThru
+          if (-not $installer.WaitForExit(120000) -or $installer.ExitCode -ne 0) { throw "Installer failed" }
+          $exe = Join-Path $target '知衡.exe'
+          $sidecar = Join-Path $target 'resources\zhiheng-host.exe'
+          if (-not (Test-Path $exe)) { throw "Missing GUI" }
+          $version = & $sidecar --version | ConvertFrom-Json
+          if ($version.version -ne '1.4.0') { throw "Bad sidecar" }
+          Write-Host 'PASS x64 NSIS installation and host handshake'
+          node desktop/tests/smoke.cjs "$exe"
+      - name: Check the unpacked build if installer verification failed
+        if: failure() && hashFiles('desktop/dist/package/windows-amd64/win-unpacked/resources/app.asar') != ''
+        run: node desktop/tests/smoke.cjs
