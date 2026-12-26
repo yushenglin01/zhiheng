@@ -6,9 +6,10 @@ import { formula } from '../model'
 import { aggs, scopes } from '../utils'
 import type { Column, Metric } from '../types'
 import Modal from './Modal.vue'
-const p = defineProps<{ cols: Column[]; dept: string; items: Metric[]; index: number }>()
+const p = defineProps<{ cols: Column[]; dept: string; owner?: string; items: Metric[]; index: number }>()
 const emit = defineEmits<{ close: []; save: [metric: Metric] }>()
-const numbers = computed(() => p.cols.filter((c) => c.type === 'number' && c.key !== p.dept))
+const businessFields = computed(() => p.cols.filter((c) => c.key !== p.dept && c.key !== p.owner))
+const numbers = computed(() => businessFields.value.filter((c) => c.type === 'number'))
 const metric = ref<Metric>(
   p.index >= 0
     ? { ...p.items[p.index] }
@@ -23,11 +24,13 @@ const metric = ref<Metric>(
         denominator: '',
       },
 )
-const fields = computed(() => (metric.value.agg === 'distinct' ? p.cols : numbers.value))
+const fields = computed(() => (metric.value.agg === 'distinct' ? businessFields.value : numbers.value))
+const scalable = computed(() => !['count', 'distinct', 'ratio'].includes(metric.value.agg))
 const two = computed(() => ['difference', 'ratio'].includes(metric.value.agg))
 const error = ref('')
 function reset() {
   const m = metric.value
+  if (!scalable.value) delete m.divisor
   if (m.agg === 'count') m.field = ''
   else if (!fields.value.some((c) => c.key === m.field)) m.field = fields.value[0]?.key || ''
   if (!two.value) m.denominator = ''
@@ -94,6 +97,42 @@ function save() {
             </option>
           </select>
         </label>
+        <label v-if="scalable">
+          {{ ui('单位换算') }}
+          <select
+            :value="metric.divisor || 1"
+            @change="metric.divisor = Number(($event.target as HTMLSelectElement).value)"
+          >
+            <option :value="1">{{ ui('不换算') }}</option>
+            <option v-for="k in [10, 100, 1000, 10000, 1000000]" :key="k" :value="k">
+              ÷ {{ k }} {{ k === 100 ? ui('分转元') : '' }}
+            </option>
+          </select>
+        </label>
+        <label :class="{ full: !scalable }">
+          {{ ui('仅统计符合条件的行') }}
+          <select
+            :value="metric.whereField || ''"
+            @change="
+              (event) => {
+                metric.whereField = (event.target as HTMLSelectElement).value
+                metric.whereValue = ''
+              }
+            "
+          >
+            <option value="">{{ ui('不限制') }}</option>
+            <option v-for="c in businessFields" :key="c.key" :value="c.key">{{ c.name }}</option>
+          </select>
+        </label>
+        <label v-if="metric.whereField" class="full">
+          {{ ui('字段值等于') }}
+          <input
+            v-model.trim="metric.whereValue"
+            required
+            maxlength="120"
+            :placeholder="ui('例如，paid 或 支付成功')"
+          />
+        </label>
       </div>
       <div class="alert">
         {{ formula(metric, cols) }}
@@ -111,6 +150,15 @@ function save() {
         {{ ui('业务说明') }}
         <input v-model.trim="metric.note" maxlength="200" :placeholder="ui('用于指标字典和问题解析')" />
       </label>
+      <label>
+        {{ ui('业务别名') }}
+        <input
+          v-model.trim="metric.aliases"
+          maxlength="240"
+          :placeholder="ui('用逗号分隔，最多 8 个，如流水,收入')"
+        />
+      </label>
+      <small>{{ ui('多个指标共用一个别名时，问数和报表会请使用者确认口径。') }}</small>
       <small v-if="index >= 0">{{ ui('修改编码会使依赖旧编码的报表失效。') }}</small>
     </form>
     <template #footer>

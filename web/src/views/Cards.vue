@@ -2,6 +2,10 @@
 import { ui } from '../i18n'
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { Sparkles } from '@lucide/vue'
+import SmartDashboards from '../components/SmartDashboards.vue'
+import MonitorCenter from '../components/MonitorCenter.vue'
 import { ArrowUpToLine, Expand, Plus, RefreshCw, Trash2, PanelsTopLeft } from '@lucide/vue'
 import type { Card, Result } from '../types'
 import { api, message, notifyError, confirmAction, success } from '../api'
@@ -14,6 +18,8 @@ import QueryResult from '../components/QueryResult.vue'
 import Modal from '../components/Modal.vue'
 import ReportEditor from '../components/ReportEditor.vue'
 const ws = useWorkspace()
+const route = useRoute()
+const smart = computed(() => route.query.tab === 'smart' && ws.can('bi:query:execute'))
 interface Tile extends Card {
   result?: Result
   issue?: string
@@ -79,13 +85,21 @@ async function change(c: Tile, remove = false) {
     changing.value = false
   }
 }
-watch(catalog, () => void load(), { immediate: true })
+watch(
+  [catalog, smart],
+  () => {
+    if (!smart.value) void load()
+    else generation++
+  },
+  { immediate: true },
+)
 onBeforeUnmount(() => {
   generation++
 })
 </script>
 <template>
-  <div class="page">
+  <SmartDashboards v-if="smart" />
+  <div v-else class="page">
     <div class="title-row">
       <div>
         <h1>{{ ui('我的看板') }}</h1>
@@ -96,12 +110,17 @@ onBeforeUnmount(() => {
           <RefreshCw :class="{ spin: busy }" />
           {{ ui('刷新') }}
         </button>
-        <button class="primary" @click="$router.push('/explore')">
+        <button v-if="ws.can('bi:query:execute')" class="primary" @click="$router.push('/cards?tab=smart')">
+          <Sparkles />
+          {{ ui('智能看板') }}
+        </button>
+        <button @click="$router.push('/explore')">
           <Plus />
           {{ ui('从探索添加') }}
         </button>
       </div>
     </div>
+    <MonitorCenter v-if="ws.can('bi:report:view') && ws.can('bi:query:execute')" />
     <div v-if="error" class="alert bad" role="alert">{{ error }}</div>
     <div v-else-if="!items.length" class="panel start stack">
       <PanelsTopLeft />

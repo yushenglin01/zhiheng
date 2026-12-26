@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { ui, uiLabels } from '../i18n'
 
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Database, FileSpreadsheet, Upload, ArrowRight, Eye } from '@lucide/vue'
 import { useWorkspace } from '../stores/workspace'
 import { api, message } from '../api'
 import { dayISO, readFile } from '../utils'
 import { databaseNames, type DatabaseKind, type Connection, type Preview, type Source } from '../types'
 import Modal from './Modal.vue'
+import CatalogBrowser from './CatalogBrowser.vue'
 const ws = useWorkspace()
 const emit = defineEmits<{ close: []; created: [id: number] }>()
 const kind = ref<Connection['kind']>('csv'),
@@ -23,6 +24,13 @@ const csv = ref(''),
   preview = ref<Preview>()
 const matches = computed(() => ws.aliases.filter((v) => (v.kind ?? 'postgres') === kind.value))
 const database = computed(() => matches.value.find((v) => v.key === alias.value)?.database || '')
+watch([kind, alias, schema], () => {
+  table.value = ''
+  fields.value = ''
+})
+watch(table, () => {
+  fields.value = ''
+})
 function choose(k: DatabaseKind) {
   kind.value = k
   alias.value = matches.value[0]?.key || ''
@@ -189,6 +197,14 @@ async function submit() {
               />
             </label>
           </div>
+          <CatalogBrowser
+            v-model:table="table"
+            v-model:fields="fields"
+            :kind="kind"
+            :alias="alias"
+            :schema="input.schema"
+            :disabled="busy"
+          />
           <label>
             {{ ui('字段列表（可选）') }}
             <input

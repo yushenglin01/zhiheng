@@ -188,6 +188,23 @@
   margin-left: -7px;
   margin-right: 4px;
 }
+.topbar > .row:first-child {
+  min-width: 0;
+}
+.topbar > .row:first-child b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar > .row + .row {
+  flex-shrink: 0;
+}
+@media (max-width: 1020px) {
+  .topbar .crumb,
+  .topbar .search-btn kbd {
+    display: none;
+  }
+}
 .topbar .crumb {
   font-size: 13px;
   color: var(--muted);
@@ -199,6 +216,21 @@
 .topbar b {
   font-size: 13px;
   font-weight: 560;
+}
+.report-bell {
+  position: relative;
+}
+.report-bell .badge {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  padding: 0 4px;
+  min-width: 17px;
+  height: 17px;
+  background: var(--red);
+  color: white;
+  border-radius: 9px;
+  font: 600 11px/17px var(--number);
 }
 .search-btn {
   color: var(--quiet-ink, #747f96);

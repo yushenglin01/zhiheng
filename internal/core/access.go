@@ -147,7 +147,7 @@ func (f RowFilter) Encoded() string {
 // Compute the catalogue as the union of visible fields. For an actual query
 // only union rows of grants covering the WHOLE plan and its requested action.
 // A broad read grant cannot donate rows to a narrow export grant.
-func (s Spec) authorized(u Actor, id int64, p *Plan, across string) (Spec, RowFilter) {
+func (s Spec) authorized(u Actor, id int64, p *Plan, across string, extra ...string) (Spec, RowFilter) {
 	out := Spec{Metrics: []Metric{}, Dimensions: []Dimension{}}
 	var rows RowFilter
 	if u.Access == nil || !u.Active || u.MustChange {
@@ -170,7 +170,7 @@ func (s Spec) authorized(u Actor, id int64, p *Plan, across string) (Spec, RowFi
 	fields := map[string]bool{}
 	for _, g := range u.Access.Grants {
 		rule, ok := g.Match(id)
-		if !ok || !g.Has(action) || !g.Has("bi:query:execute") || across != "" && !g.Has("bi:pivot:execute") {
+		if !ok || !g.Has(action) || !g.Has("bi:query:execute") || (across != "" || len(extra) > 0) && !g.Has("bi:pivot:execute") {
 			continue
 		}
 		filter := g.Rows(u, s)
@@ -189,7 +189,8 @@ func (s Spec) authorized(u Actor, id int64, p *Plan, across string) (Spec, RowFi
 			}
 		}
 		if p != nil {
-			if !granted[p.Group] || !granted[p.FilterBy] || !granted[across] {
+			if !granted[p.Group] || !granted[p.FilterBy] || !granted[across] ||
+				slices.ContainsFunc(extra, func(k string) bool { return !granted[k] }) {
 				continue
 			}
 			valid := true
@@ -213,6 +214,7 @@ func (s Spec) authorized(u Actor, id int64, p *Plan, across string) (Spec, RowFi
 			if fields[m.Key] {
 				m.Field = ""
 				m.Denom = ""
+				m.WhereField, m.WhereValue = "", ""
 				out.Metrics = append(out.Metrics, m)
 			}
 		}
@@ -224,7 +226,7 @@ func (s Spec) authorized(u Actor, id int64, p *Plan, across string) (Spec, RowFi
 	}
 	if p != nil {
 		rows.Fields = append(rows.Fields, p.Metrics...)
-		for _, k := range []string{p.Group, p.FilterBy, across} {
+		for _, k := range append([]string{p.Group, p.FilterBy, across}, extra...) {
 			if k != "" && k != "day" && !slices.Contains(rows.Fields, k) {
 				rows.Fields = append(rows.Fields, k)
 			}
@@ -238,10 +240,28 @@ func (s Spec) Catalog(u Actor, id int64) Spec {
 	return out
 }
 func (s Spec) Bind(u Actor, p Plan, across string) (Actor, error) {
+	return s.bindFields(u, p, across)
+}
+
+// BindGrain requires a single grant covering every field of a linked source.
+// Even when linking on day alone, the server uses the protected department
+// dimension. Never union partial grants into new combinations of fields.
+func (s Spec) BindGrain(u Actor, p Plan, keys []string) (Actor, error) {
+	if len(keys) > 6 {
+		return u, Denied
+	}
+	for _, k := range keys {
+		if _, ok := s.Dimension(k); !ok {
+			return u, Denied
+		}
+	}
+	return s.bindFields(u, p, "day", keys...)
+}
+func (s Spec) bindFields(u Actor, p Plan, across string, keys ...string) (Actor, error) {
 	if p.Source <= 0 {
 		return u, Denied
 	}
-	out, rows := s.authorized(u, p.Source, &p, across)
+	out, rows := s.authorized(u, p.Source, &p, across, keys...)
 	if rows.Empty() || len(rows.Encoded()) > 24000 {
 		return u, Denied
 	}

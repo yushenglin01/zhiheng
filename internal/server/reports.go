@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"zhiheng/internal/access"
+	"zhiheng/internal/agent"
 	"zhiheng/internal/config"
 	"zhiheng/internal/core"
 	"zhiheng/internal/store"
@@ -19,16 +21,28 @@ import (
 
 type reportDTO struct {
 	store.Report
-	Definition core.Plan `json:"query"`
-	Targets    []int64   `json:"targets"`
+	Definition core.Plan           `json:"query"`
+	Layout     *agent.ReportLayout `json:"layout,omitempty"`
+	Targets    []int64             `json:"targets"`
 }
 
 func reportView(rep store.Report) (reportDTO, error) {
 	x := reportDTO{Report: rep}
-	if err := json.Unmarshal([]byte(rep.Plan), &x.Definition); err != nil {
+	var saved savedQuery
+	if err := json.Unmarshal([]byte(rep.Plan), &saved); err != nil {
 		return x, err
 	}
+	x.Definition, x.Layout = saved.Plan, saved.Layout
 	return x, json.Unmarshal([]byte(rep.Recipients), &x.Targets)
+}
+func hasHiddenGroup(layout *agent.ReportLayout, s core.Spec) bool {
+	if layout == nil {
+		return false
+	}
+	return slices.ContainsFunc(layout.More, func(key string) bool {
+		_, ok := s.Dimension(key)
+		return key != "day" && !ok
+	})
 }
 func ownReports(q *gorm.DB, u core.Actor) *gorm.DB {
 	if u.Admin() {
@@ -54,7 +68,7 @@ func (a *App) reports(r *request) (any, error) {
 		if !r.Actor.Admin() {
 			p := v.Definition
 			p.From, p.To = reportPeriod(today(), rep.WindowMode, rep.Days)
-			if p.Check(catalog[rep.SourceID]) != nil {
+			if p.Check(catalog[rep.SourceID]) != nil || hasHiddenGroup(v.Layout, catalog[rep.SourceID]) {
 				continue
 			}
 		}
@@ -82,11 +96,11 @@ func authorizeReport(tx *gorm.DB, u core.Actor, rep store.Report, day string) er
 	if e != nil {
 		return e
 	}
-	if _, err = current.raw.Bind(u, p, ""); err != nil {
+	if err = bindReport(current.raw, u, p, v.Layout); err != nil {
 		return err
 	}
 	if u.Action == "bi:report:run" && (len(v.Targets) > 1 || len(v.Targets) == 1 && v.Targets[0] != u.ID) {
-		_, err = current.raw.Bind(u.WithAction("bi:report:send"), p, "")
+		err = bindReport(current.raw, u.WithAction("bi:report:send"), p, v.Layout)
 	}
 	return err
 }
@@ -116,16 +130,18 @@ func validCalendar(frequency string, day int, mode string) bool {
 
 func (a *App) saveReport(r *request) (any, error) {
 	var p struct {
-		Name       string    `json:"name"`
-		Plan       core.Plan `json:"query"`
-		Targets    []int64   `json:"targets"`
-		Days       int       `json:"days"`
-		Scheduled  bool      `json:"scheduled"`
-		RunTime    string    `json:"runTime"`
-		Frequency  string    `json:"frequency"`
-		RunDay     int       `json:"runDay"`
-		WindowMode string    `json:"windowMode"`
-		Revision   int64     `json:"revision"`
+		Name       string              `json:"name"`
+		Plan       core.Plan           `json:"query"`
+		Layout     *agent.ReportLayout `json:"layout"`
+		Version    int64               `json:"version"`
+		Targets    []int64             `json:"targets"`
+		Days       int                 `json:"days"`
+		Scheduled  bool                `json:"scheduled"`
+		RunTime    string              `json:"runTime"`
+		Frequency  string              `json:"frequency"`
+		RunDay     int                 `json:"runDay"`
+		WindowMode string              `json:"windowMode"`
+		Revision   int64               `json:"revision"`
 	}
 	if e := r.BindJSON(&p); e != nil {
 		return nil, e
@@ -175,11 +191,14 @@ func (a *App) saveReport(r *request) (any, error) {
 		if e = p.Plan.Check(v.spec); e != nil {
 			return e
 		}
-		if _, err := v.raw.Bind(r.Actor, p.Plan, ""); err != nil {
+		if p.Version != 0 && p.Version != v.release.ID {
+			return core.Conflict
+		}
+		if err := bindReport(v.raw, r.Actor, p.Plan, p.Layout); err != nil {
 			return err
 		}
 		if len(p.Targets) > 1 || p.Targets[0] != r.Actor.ID {
-			if _, err := v.raw.Bind(r.Actor.WithAction("bi:report:send"), p.Plan, ""); err != nil {
+			if err := bindReport(v.raw, r.Actor.WithAction("bi:report:send"), p.Plan, p.Layout); err != nil {
 				return core.Bad("没有分发此报表的权限")
 			}
 		}
@@ -194,14 +213,14 @@ func (a *App) saveReport(r *request) (any, error) {
 			if e := access.Resolve(tx, &u.Actor); e != nil {
 				return core.Bad("收件人未激活或角色不可用")
 			}
-			_, err := v.raw.Bind(u.Actor.WithAction("bi:report:view"), p.Plan, "")
+			err := bindReport(v.raw, u.Actor.WithAction("bi:report:view"), p.Plan, p.Layout)
 			if !canDeliver(r.Actor, u.Actor) || err != nil {
 				return core.Bad("收件人未激活、跨部门或无此报表权限")
 			}
 		}
 		rep.Name = p.Name
 		rep.SourceID = p.Plan.Source
-		rep.Plan = core.JSON(p.Plan)
+		rep.Plan = core.JSON(savedQuery{Plan: p.Plan, Layout: p.Layout})
 		rep.Days = p.Days
 		rep.Scheduled = p.Scheduled
 		rep.RunTime = p.RunTime
@@ -309,8 +328,10 @@ func (a *App) delivery(r *request) (any, error) {
 	if e := r.DB.Where("user_id=? AND user_revision=? AND status='done'", r.Actor.ID, r.Actor.Revision).First(&d, r.ID()).Error; e != nil {
 		return nil, e
 	}
-	var out core.Result
-	if e := json.Unmarshal([]byte(d.Result), &out); e != nil {
+	var out reportResult
+	decoder := json.NewDecoder(strings.NewReader(d.Result))
+	decoder.UseNumber()
+	if e := decoder.Decode(&out); e != nil {
 		return nil, e
 	}
 	current, e := loadActive(r.DB, out.Plan.Source, r.Actor)
@@ -321,7 +342,7 @@ func (a *App) delivery(r *request) (any, error) {
 	if e = r.DB.First(&former, out.Version).Error; e != nil {
 		return nil, e
 	}
-	if _, err := current.raw.Bind(r.Actor, out.Plan, ""); err != nil || former.Spec != current.release.Spec {
+	if err := bindReport(current.raw, r.Actor, out.Plan, out.Layout); err != nil || former.Spec != current.release.Spec {
 		return nil, core.Fail(403, "指标权限或定义已改变，请重新生成报表")
 	}
 	var rep store.Report
@@ -337,6 +358,10 @@ func (a *App) delivery(r *request) (any, error) {
 	}
 	if e = r.Audit(r.DB, "delivery.read", fmt.Sprint(d.ID)); e != nil {
 		return nil, e
+	}
+	if out.Layout != nil {
+		out.Changes = reportChanges(out)
+		out.Insights = reportInsights(out, current.spec.Dimensions...)
 	}
 	return out, freshQuery(r.DB, r.Actor, out.Plan.Source, current.release.ID)
 }
@@ -435,21 +460,21 @@ func (a *App) deliverNext(ctx context.Context) error {
 	if d.Revision != rep.Revision || user.Revision != d.UserRevision || !canDeliver(creator.Actor, user.Actor) || !slices.Contains(v.Targets, user.ID) {
 		e = core.Denied
 	}
-	var result core.Result
+	var result reportResult
 	if e == nil {
 		var live current
 		live, e = loadActive(db, p.Source, creator.Actor)
 		if e == nil {
-			_, e = live.raw.Bind(creator.Actor, p, "")
+			e = bindReport(live.raw, creator.Actor, p, v.Layout)
 			if e == nil && creator.ID != user.ID {
-				_, e = live.raw.Bind(creator.Actor.WithAction("bi:report:send"), p, "")
+				e = bindReport(live.raw, creator.Actor.WithAction("bi:report:send"), p, v.Layout)
 			}
 		}
 		if e == nil && live.release.EndDay < p.To {
 			e = core.Fail(409, "数据尚未更新至报表日期，等待刷新")
 		}
 		if e == nil {
-			result, e = a.execute(ctx, user.Actor, p, live.release.ID)
+			result, e = a.runReportSections(ctx, user.Actor, live, p, v.Layout)
 		}
 		if e == nil && result.Limited {
 			e = core.Bad("结果超过 500 行，请调整报表分组")
@@ -457,7 +482,7 @@ func (a *App) deliverNext(ctx context.Context) error {
 		// A late department or filtered partition may be missing even though
 		// another department has already advanced the global high-water mark.
 		if e == nil {
-			days := result
+			days := result.Result
 			if p.Group != "day" {
 				check := p
 				check.From, check.Group = p.To, "day"

@@ -60,7 +60,7 @@ func (a *App) sources(r *request) (any, error) {
 		row := obj{"editable": editable, "id": s.ID, "name": s.Name, "kind": s.Kind, "revision": s.Revision, "currentId": s.CurrentID, "updatedAt": s.UpdatedAt, "refreshMinutes": s.RefreshMinutes, "spec": core.Spec{Metrics: []core.Metric{}, Dimensions: []core.Dimension{}}}
 		actions := []string{}
 		if editable {
-			for _, key := range []string{"data:source:view", "data:metric:view", "data:metric:draft", "data:metric:publish", "data:metric:security", "data:metric:rollback", "data:source:schedule", "data:source:refresh"} {
+			for _, key := range []string{"data:source:view", "data:source:preview", "data:metric:view", "data:metric:draft", "data:metric:publish", "data:metric:security", "data:metric:rollback", "data:source:schedule", "data:source:refresh"} {
 				if r.Actor.MayManage(s.ID, key) {
 					actions = append(actions, key)
 				}
@@ -377,6 +377,9 @@ func (a *App) editSource(r *request, kind string) (any, error) {
 
 // Allow corrections to display labels and help text without changing policy.
 func sameDefinition(before, after core.Spec) bool {
+	if core.JSON(before.Business) != core.JSON(after.Business) {
+		return false
+	}
 	if len(before.Metrics) != len(after.Metrics) || len(before.Dimensions) != len(after.Dimensions) {
 		return false
 	}
@@ -421,7 +424,7 @@ func safeRollback(prev, live string) (string, error) {
 	}
 	for i, m := range p.Metrics {
 		v, ok := n.Metric(m.Key)
-		if !ok || v.Field != m.Field || v.Denom != m.Denom || v.Agg != m.Agg || v.Unit != m.Unit {
+		if !ok || !v.SameFormula(m) {
 			p.Metrics[i].Level = "admin"
 		} else {
 			p.Metrics[i].Level = strict(v.Level, m.Level)

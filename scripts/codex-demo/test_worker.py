@@ -45,6 +45,12 @@ class Contract(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prompt_for(bad)
 
+    def test_bi_contract(self):
+        p = prompt_for(req(BASE_ROLE + "知衡受控报表。", "合成字段"))
+        self.assertIn("JSON 对象", p)
+        self.assertNotIn("最多350字", p)
+        self.assertNotIn("JSON 对象", prompt_for(req(BASE_ROLE, "知衡受控报表。")))
+
     def test_output(self):
         msg = {
             "type": "item.completed",

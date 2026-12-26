@@ -4,11 +4,33 @@ Go + Vue 3 的企业数据平台。默认使用内网模式，生产环境可[�
 
 **源码版 1.4.0 · 单机 Docker Compose · Linux amd64**。在同一个平台管理多工作空间、角色和数据授权，使用数字员工、知识 Wiki、协作团队和自动工作流。可用[一句话生成报表流程](docs/workflows.md)，按收件人权限重算。周报和获准的对话回答可导出 PDF、Word、Excel 和 PowerPoint。内容工作室支持双人复核后定时发布内刊。本仓库提供源码、演示数据和验收脚本。构建依赖、镜像、服务密钥、业务数据和离线安装包另行准备。
 
-[1.4 功能与边界](docs/1.4.md) · [授权设置](docs/access.md) · [环境与测试](docs/architecture.md) · [验收记录](docs/acceptance.md)
+[智能报表](#智能报表) · [从源码启动](#从源码启动) · [1.4 功能与边界](docs/1.4.md) · [授权设置](docs/access.md) · [环境与测试](docs/architecture.md) · [验收记录](docs/acceptance.md)
 
 当前源码可选配[网页会话、跨站提交、项目沙箱、离线依赖和 ClawHub 脚本](docs/action-tools.md)。工具默认关闭，启用后仍由另一人逐次审批。第三方技能安装后默认停用。在「数字员工 → [记忆与技能](docs/memory.md#自动调用与个人技能)」可按账号开启分层记忆和跨会话学习。
 
 在「协作团队 → [一句话组队](docs/teams.md#一句话组队)」输入一个目标，选用已登记的文本模型。主管创建专业岗位，根据每轮结果选择成员和工具参数，独立复核通过后可下载成品。也可保留原有团队手工派发任务。
+
+## 智能报表
+
+管理员接入只读数据源，核对并发布业务口径。业务人员可以用日常说法生成报表、关联多张表，再从异常指标追到具体分组和跟进任务。模型负责建议口径、规划报表和解读证据。Rill 在授权快照上取数，平台核对关联、计算贡献并回测预测。
+
+| 阶段 | 操作入口 | 可以完成的工作 |
+| --- | --- | --- |
+| [P0 · 接入与建模](docs/smart-reports.md) | 数据源 → 指标模型 → 自动报表 | 浏览 MySQL、MariaDB、PostgreSQL、ClickHouse 的表与字段，或上传 CSV。用 AI 建议日期、粒度、单位和指标别名。确认口径后发布，一句话生成单表报表，用历史 CSV 或 Excel 对账。 |
+| [P1 · 多表与跨库分析](docs/smart-dashboards.md) | 我的看板 → 智能看板 | 选择 1 至 4 个已发布来源，核对关联键、编码和维表。各业务表先汇总再对齐，避免多对多连接重复计算金额。支持环比、联动筛选和 Excel 导出。 |
+| [P2 · 经营分析与跟进](docs/operating-insights.md) | 已保存的智能看板 → 经营分析 | 拆解异常，核查模型引用的分组，查看未来 1 至 7 天的预测与回测。试算后可启用巡检，在收件箱查看提醒，按负责人权限派发、复核和验收站内任务。 |
+
+### 用投放报表试一次
+
+分别发布广告消耗、支付成功流水和退款金额，确认三张表使用相同的业务日期、部门及金额单位。选中来源后，在「智能看板」输入下面的问题。请按实际数据调整日期，确保本期和前七天都在各表共同覆盖的区间内。
+
+> 生成 2026 年 12 月 19 日至 25 日的投放看板，按渠道和游戏展示消耗、支付成功流水、退款、净收入和投放回报率。净收入用流水减退款，回报率用流水除以消耗。附每日趋势，与前七天比较。
+
+在[三库合成示例](docs/operating-insights.md#怎样看归因)中，两个渠道的回报率各提升了 10 个百分点，整体却从 136% 降到 111%。切到「变化归因 → 渠道」可以看到，消耗结构变化拉低了 35 个百分点。再切到「游戏」点开分组，核对每款游戏的渠道占比与回报率。
+
+**模型与数据范围**　企业数据使用组织批准的模型。用个人 Codex 账号进行[云端 GPT 验收](docs/codex-demo.md#云端-gpt-报表验收)时，仅使用独立演示实例和合成数据，会消耗账号额度。在「模型解读」中可先展开查看将发送的汇总证据和分组名。后台巡检不调用模型，默认只提醒本人。
+
+**已有实例升级**　先按[运维手册](docs/operations.md)备份全部空间并验证恢复。迁移 063、064 分别增加个人智能看板和巡检跟进记录。首次启动需要重建已有发布的 Rill 项目，升级后请复核原报表和部门权限。
 
 ## 从源码启动
 
@@ -37,7 +59,7 @@ make preview
 
 ### 使用云端 GPT 和桌面客户端
 
-在已准备好项目镜像、已用 ChatGPT 登录 Codex CLI 的开发机，可以单独启动[合成数据 GPT 预览](docs/codex-demo.md)。`make codex-demo` 使用 [http://localhost:8722/teams](http://localhost:8722/teams)，仅当选择该模型时才把演示任务和授权摘要发给云端。会消耗当前账号额度。请勿使用真实数据。
+在已准备好项目镜像、已用 ChatGPT 登录 Codex CLI 的开发机，可以单独启动[合成数据 GPT 预览](docs/codex-demo.md)。运行 `make codex-demo` 后，打开[协作团队](http://localhost:8722/teams)或[智能看板](http://localhost:8722/cards?tab=smart)。选择云端 GPT 会消耗当前账号额度。模型可按任务接收演示指令、字段资料、报表问题或汇总证据，请勿使用真实数据。
 
 [桌面客户端](docs/desktop.md)提供 Windows x64、macOS Apple 芯片、macOS Intel 安装包及 Linux amd64 入口。准备前端依赖后，在 Mac 执行 `make desktop-deps` 和 `make desktop-all`，产物在 `artifacts/desktop`。填写现有服务地址即可进入团队协作。
 
@@ -46,6 +68,7 @@ make preview
 | 想验证的工作 | 可以这样试 |
 | --- | --- |
 | 取数和授权 | 在[智能问数](http://localhost:8725/ask)查看近 7 天消耗，再切换华东成员核对统计范围。在[数据权限](http://localhost:8725/policies)试算字段与行范围。 |
+| 智能报表 | 配置获准模型后，在[一句话生成报表](http://localhost:8725/reports?tab=compose)选择数据源并填入示例。也可在[智能看板](http://localhost:8725/cards?tab=smart)手动配置，保存后打开经营分析，试算预警并查看[收件箱](http://localhost:8725/reports?tab=inbox)。 |
 | 自动周报 | 在[工作流](http://localhost:8725/workflows)使用周报模板，查看数据版本、引用与下载。加入收件人后需另一位用户批准。 |
 | 员工与多人任务 | 从[数字员工](http://localhost:8725/agents)进入对话，或设置[协作团队](http://localhost:8725/teams)、[持续目标](http://localhost:8725/goals)与[自主规划](http://localhost:8725/plans)。 |
 | 知识与内刊 | 在[知识 Wiki](http://localhost:8725/knowledge?tab=wiki)整理有权阅读的资料，进入[内容工作室](http://localhost:8725/content)撰写图文或卡片。 |
@@ -87,6 +110,8 @@ sh scripts/status.sh
 - [周报工作流](docs/workflows.md)介绍草稿生成、定时触发、审批、站内分发及 PDF、Word、Excel 和 PowerPoint 下载。
 - [知识专题与个人记忆](docs/knowledge.md)介绍 Word 导入、多文档原文关联、内网检索和个人偏好。
 - [产品用法与权限](docs/guide.md)涵盖接入、问数、指标、透视、任务审批和报表投递。
+- [智能报表建模](docs/smart-reports.md)和[多表智能看板](docs/smart-dashboards.md)介绍从发布指标到跨 MySQL、PostgreSQL、ClickHouse 和 CSV 分析、联动筛选与导出 Excel。
+- [经营分析与自动跟进](docs/operating-insights.md)介绍如何分解异常、查看滚动预测和模型简报、设置站内巡检，以及按负责人权限复核和验收任务。
 - [内网部署与灾备](docs/operations.md)涵盖网络边界、凭据、配置、备份、恢复、升级和故障排查。
 - [技术设计与开发](docs/architecture.md)涵盖数据流、Rill 集成、关键接口、开发与复测。
 - [验收记录及上线清单](docs/acceptance.md)区分已测能力、测试环境和客户现场验收范围。

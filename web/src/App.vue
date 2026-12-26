@@ -531,11 +531,13 @@ watch(
           </button>
           <button
             v-if="ws.can('bi:report:view')"
-            class="icon"
+            class="icon report-bell"
             :aria-label="ui('报表收件箱')"
+            :title="ws.attention ? ui('{0} 条待关注', ws.attention) : ui('报表收件箱')"
             @click="router.push('/reports?tab=inbox')"
           >
             <Bell />
+            <span v-if="ws.attention" class="badge" role="status">{{ ws.attention>99?'99+':ws.attention }}</span>
           </button>
           <i class="sep"></i>
           <button

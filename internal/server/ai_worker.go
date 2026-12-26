@@ -62,6 +62,8 @@ func (a *App) startConsumers(parent context.Context) (func(), error) {
 	wg.Add(1)
 	go func() { defer wg.Done(); a.decisionLoop(ctx) }()
 	wg.Add(1)
+	go func() { defer wg.Done(); a.monitorLoop(ctx) }()
+	wg.Add(1)
 	go func() { defer wg.Done(); a.indexLoop(ctx) }()
 	wg.Add(1)
 	go func() { defer wg.Done(); a.factLoop(ctx) }()

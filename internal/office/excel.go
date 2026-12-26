@@ -83,9 +83,13 @@ func (s *sheet) note(label, value string, style int) {
 }
 
 func detailSheet(r *core.Result) string {
+	return detailForGroup(r, "统计范围")
+}
+
+func detailForGroup(r *core.Result, group string) string {
 	s := startSheet(len(r.Metrics), true)
 	s.line(42)
-	s.text(0, "统计范围", 1)
+	s.text(0, group, 1)
 	for j, m := range r.Metrics {
 		s.text(j+1, metricHeading(m), 1)
 	}

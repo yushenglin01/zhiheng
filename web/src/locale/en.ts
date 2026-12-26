@@ -1,5 +1,11 @@
 // Product labels only. Keep API values, queries, documents and user data in their original language.
+import { analyticsEnglish } from './bi'
+import { dashboardEnglish } from './dashboard'
+import { insightEnglish } from './insights'
 export const english: Readonly<Record<string, string>> = {
+  ...analyticsEnglish,
+  ...dashboardEnglish,
+  ...insightEnglish,
   登录会话: 'Sign-in session',
   脚本参数: 'Script arguments',
   '已保存自动调用设置。': 'Automatic recall settings saved.',

@@ -30,7 +30,7 @@ func TestCompiler(t *testing.T) {
 	spec, cols := catalog()
 	path := "http://app:8081/data/42/proof.csv"
 	files, e := Compile(spec, cols, path)
-	if e != nil || len(files) != 6 {
+	if e != nil || len(files) != 7 {
 		t.Fatal(e, files)
 	}
 	for k, b := range files {
@@ -73,7 +73,7 @@ func TestRillContract(t *testing.T) {
 	}
 	issuer := "http://app:8081"
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" || r.URL.Path != "/v1/instances/zh_v2_42/queries/metrics-views/zh_view/aggregation" {
+		if r.Method != "POST" || r.URL.Path != "/v1/instances/zh_v3_42/queries/metrics-views/zh_view/aggregation" {
 			t.Error(r.Method, r.URL.Path)
 		}
 		claims := jwt.MapClaims{}

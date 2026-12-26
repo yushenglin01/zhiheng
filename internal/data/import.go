@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -64,8 +65,14 @@ func (in Input) Read(ctx context.Context, s config.Services) (Snapshot, error) {
 }
 
 var number = regexp.MustCompile("^[+-]?[0-9]{1,19}([.][0-9]{1,8})?$")
+var compactDayName = regexp.MustCompile(`(?i)(?:日期|年月日|业务日|统计日|账期|^(?:dt|ds|date|day)$|(?:^|_)(?:dt|date|day|ymd)$)`)
 
 func dateOnly(v string) string {
+	if len(v) == 8 {
+		if t, e := time.Parse("20060102", v); e == nil {
+			return t.Format(time.DateOnly)
+		}
+	}
 	if len(v) == 10 {
 		if _, e := time.Parse(time.DateOnly, v); e == nil {
 			return v
@@ -125,7 +132,9 @@ func Parse(raw []byte) (Snapshot, error) {
 				continue
 			}
 			kind := "text"
-			if number.MatchString(v) {
+			if len(v) == 8 && compactDayName.MatchString(c.Name) && dateOnly(v) != "" {
+				kind = "date"
+			} else if number.MatchString(v) {
 				kind = "number"
 			} else if len(v) >= 10 && dateOnly(v) != "" {
 				kind = "date"
@@ -180,15 +189,23 @@ func Encode(s Snapshot, spec core.Spec) ([]byte, string, string, error) {
 	w := csv.NewWriter(&out)
 	lo, hi := "", ""
 	var day, dept int
+	var unique []int
+	var seen map[string]struct{}
 	fields := []string{"event_time", "scope_dept", "business_day"}
 	for i, c := range s.Columns {
 		fields = append(fields, c.Key)
+		if spec.Business != nil && slices.Contains(spec.Business.UniqueBy, c.Key) {
+			unique = append(unique, i)
+		}
 		if c.Key == spec.Date {
 			day = i
 		}
 		if c.Key == spec.Dept {
 			dept = i
 		}
+	}
+	if len(unique) > 0 {
+		seen = make(map[string]struct{})
 	}
 	if num[spec.Dept] {
 		return nil, "", "", core.Bad("部门列不能参与算术运算")
@@ -206,6 +223,24 @@ func Encode(s Snapshot, spec core.Spec) ([]byte, string, string, error) {
 		scope := strings.TrimSpace(cells[dept])
 		if dt == "" || scope == "*" || !core.Text(scope, 48) {
 			return nil, "", "", core.Bad(fmt.Sprintf("第 %d 条记录日期或部门无效", n))
+		}
+		if seen != nil {
+			var key strings.Builder
+			for _, idx := range unique {
+				value := strings.TrimSpace(cells[idx])
+				if idx == day {
+					value = dt
+				}
+				if value == "" {
+					return nil, "", "", core.Bad(fmt.Sprintf("第 %d 条记录的唯一性检查字段为空，请复核数据粒度", n))
+				}
+				key.WriteString(value)
+				key.WriteByte(0) // NUL is rejected by Parse.
+			}
+			if _, ok := seen[key.String()]; ok {
+				return nil, "", "", core.Bad(fmt.Sprintf("第 %d 条记录重复，请复核唯一性检查列和上游汇总", n))
+			}
+			seen[key.String()] = struct{}{}
 		}
 		if lo == "" || dt < lo {
 			lo = dt

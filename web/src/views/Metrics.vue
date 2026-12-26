@@ -10,6 +10,11 @@ import { inferSpec, formula } from '../model'
 import { isBusy, kinds, phases, dateTime, scopes } from '../utils'
 import type { Detail, Spec, Metric } from '../types'
 import MetricEditor from '../components/MetricEditor.vue'
+import BIProposal from '../components/BIProposal.vue'
+import HistoryCheck from '../components/HistoryCheck.vue'
+import RelationshipCheck from '../components/RelationshipCheck.vue'
+import { Sparkles, FileCheck2, Network, ChartNoAxesCombined } from '@lucide/vue'
+import { aliases, termMatches } from '../bi'
 import Empty from '../components/Empty.vue'
 const ws = useWorkspace(),
   route = useRoute(),
@@ -41,6 +46,58 @@ const detail = ref<Detail>(),
   saving = ref(false),
   edit = ref<number>()
 const dirty = computed(() => !!spec.value && JSON.stringify(spec.value) !== baseline.value)
+const modal = ref<'proposal' | 'history' | 'relationship'>()
+const editable = computed(() => can('security') && (can('draft') || can('publish')))
+const analyze = computed(
+  () =>
+    can('security') &&
+    (managed.value.find((s) => s.id === id.value)?.permissions?.includes('data:source:preview') ??
+      ws.can('data:source:preview')),
+)
+const active = computed(() =>
+  ws.live.find((s) => s.id === id.value && s.currentId === detail.value?.source.currentId),
+)
+const compose = computed(() =>
+  ['bi:ask:execute', 'bi:report:create', 'bi:report:view', 'bi:query:execute'].every((code) => ws.can(code)),
+)
+function applyDraft(next: Spec) {
+  spec.value = { ...next, dimensions: next.dimensions || [] }
+  add.value = ''
+  modal.value = undefined
+}
+function addAlias(key: string, name: string) {
+  const m = spec.value?.metrics.find((v) => v.key === key)
+  const live = active.value?.spec.metrics.find((v) => v.key === key)
+  const formulaFields = [
+    'agg',
+    'field',
+    'denominator',
+    'divisor',
+    'whereField',
+    'whereValue',
+    'unit',
+  ] as const
+  if (!m || !live || formulaFields.some((k) => m[k] !== live[k])) {
+    notifyError(new Error(ui('草稿与发布口径不同，请先核对指标。')))
+    return
+  }
+  if (!termMatches(m, name)) {
+    const terms = [...aliases(m.aliases), name]
+    if (terms.length > 8 || terms.join(',').length > 240) {
+      notifyError(new Error(ui('别名超出长度或数量限制，请先编辑指标。')))
+      return
+    }
+    m.aliases = terms.join(',')
+  }
+  modal.value = undefined
+  success(ui('别名已加入草稿，请复核后发布。'))
+}
+const uniqueKeys = computed({
+  get: () => spec.value?.business?.uniqueBy || [],
+  set: (keys: string[]) => {
+    if (spec.value?.business) spec.value.business.uniqueBy = keys
+  },
+})
 const latest = computed(() => detail.value?.history[0]),
   running = computed(() => isBusy(latest.value?.phase))
 const available = computed(
@@ -114,6 +171,8 @@ async function load(quiet = false) {
 watch(
   id,
   () => {
+    modal.value = undefined
+    edit.value = undefined
     detail.value = undefined
     spec.value = undefined
     void load()
@@ -215,6 +274,33 @@ async function refresh() {
       <div v-if="!can('security')" class="alert">
         {{ ui('字段映射、计算口径和可见范围已锁定。需要「修改映射与可见范围」权限才能修改。') }}
       </div>
+      <div v-if="analyze || active" class="actions">
+        <button
+          class="secondary"
+          v-if="analyze && editable"
+          :disabled="saving || running"
+          @click="modal = 'proposal'"
+        >
+          <Sparkles />
+          {{ ui('用 AI 理解数据') }}
+        </button>
+        <button v-if="analyze" :disabled="saving || running" @click="modal = 'relationship'">
+          <Network />
+          {{ ui('检查表关联') }}
+        </button>
+        <button v-if="active && can('security')" :disabled="saving || running" @click="modal = 'history'">
+          <FileCheck2 />
+          {{ ui('历史报表对账') }}
+        </button>
+        <button
+          v-if="active && compose"
+          :disabled="saving || running"
+          @click="router.push({ path: '/reports', query: { tab: 'compose', source: id } })"
+        >
+          <ChartNoAxesCombined />
+          {{ ui('一句话生成报表') }}
+        </button>
+      </div>
       <fieldset
         :disabled="running || saving || !can('security') || (!can('draft') && !can('publish'))"
         class="stack"
@@ -313,6 +399,58 @@ async function refresh() {
             }}
           </small>
         </section>
+        <section class="panel pad stack">
+          <div class="spread wrap">
+            <h2>{{ ui('业务语义') }}</h2>
+            <button
+              v-if="!spec.business"
+              class="btn-sm"
+              @click="spec.business = { topic: '', grain: '', calendar: '' }"
+            >
+              {{ ui('补充业务说明') }}
+            </button>
+            <small v-else>{{ ui('随指标版本保存') }}</small>
+          </div>
+          <template v-if="spec.business">
+            <label>
+              {{ ui('业务主题') }}
+              <input v-model.trim="spec.business.topic" maxlength="200" />
+            </label>
+            <div class="grid">
+              <label>
+                {{ ui('行粒度') }}
+                <input v-model.trim="spec.business.grain" maxlength="200" :placeholder="ui('每行代表什么')" />
+              </label>
+              <label>
+                {{ ui('时间口径') }}
+                <input
+                  v-model.trim="spec.business.calendar"
+                  maxlength="200"
+                  :placeholder="ui('例如，按支付成功日归属')"
+                />
+              </label>
+            </div>
+            <div class="stack tight">
+              <h3>
+                {{ ui('唯一键') }}
+                <small>{{ ui('可选，最多 12 列') }}</small>
+              </h3>
+              <div class="choices">
+                <label class="check" v-for="c in detail.columns" :key="c.key">
+                  <input
+                    type="checkbox"
+                    v-model="uniqueKeys"
+                    :value="c.key"
+                    :disabled="uniqueKeys.length >= 12 && !uniqueKeys.includes(c.key)"
+                  />
+                  {{ c.name }}
+                </label>
+              </div>
+              <small>{{ ui('选定后会在发布和刷新时检查组合键。有空值或重复时，保留原版本。') }}</small>
+            </div>
+          </template>
+          <small v-else>{{ ui('补充一行代表的业务、归属时间和唯一键，帮助团队复核统计范围。') }}</small>
+        </section>
         <section class="panel">
           <div class="panel-head">
             <h2>
@@ -341,6 +479,9 @@ async function refresh() {
                     <b>{{ m.name }}</b>
                     <br />
                     <small>{{ m.key }}</small>
+                    <div v-if="m.aliases">
+                      <small>{{ ui('别名') }} · {{ m.aliases }}</small>
+                    </div>
                   </td>
                   <td class="wrap-cell">
                     {{ formula(m, detail.columns) }}
@@ -396,6 +537,7 @@ async function refresh() {
                 <tr>
                   <th>{{ ui('原始字段') }}</th>
                   <th>{{ ui('维度名称') }}</th>
+                  <th>{{ ui('别名') }}</th>
                   <th>{{ ui('可见范围') }}</th>
                   <th>{{ ui('操作') }}</th>
                 </tr>
@@ -404,6 +546,14 @@ async function refresh() {
                 <tr v-for="(d, i) in spec.dimensions" :key="d.key">
                   <td>{{ detail.columns.find((c) => c.key === d.key)?.name }}</td>
                   <td><input v-model.trim="d.name" :aria-label="ui('维度名称')" maxlength="40" /></td>
+                  <td>
+                    <input
+                      v-model.trim="d.aliases"
+                      :aria-label="d.name + ui('别名')"
+                      maxlength="240"
+                      :placeholder="ui('用逗号分隔')"
+                    />
+                  </td>
                   <td>
                     <select v-model="d.level" :aria-label="d.name + ui('可见范围')">
                       <option v-for="(label, k) in scopes" :key="k" :value="k">{{ label }}</option>
@@ -502,12 +652,28 @@ async function refresh() {
           </button>
         </div>
       </div>
+      <BIProposal
+        v-if="modal === 'proposal'"
+        :detail="detail"
+        :dirty="dirty"
+        @apply="applyDraft"
+        @close="modal = undefined"
+      />
+      <HistoryCheck
+        v-if="modal === 'history' && active"
+        :source="active"
+        :editable="editable"
+        @alias="addAlias"
+        @close="modal = undefined"
+      />
+      <RelationshipCheck v-if="modal === 'relationship'" :left="detail" @close="modal = undefined" />
       <MetricEditor
         v-if="edit != null"
         :index="edit"
         :items="spec.metrics"
         :cols="detail.columns"
         :dept="spec.deptField"
+        :owner="spec.ownerField"
         @close="edit = undefined"
         @save="apply"
       />

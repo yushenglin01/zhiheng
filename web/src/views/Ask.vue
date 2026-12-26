@@ -28,7 +28,10 @@ import Empty from '../components/Empty.vue'
 import QueryResult from '../components/QueryResult.vue'
 import ReportEditor from '../components/ReportEditor.vue'
 import SearchResults from '../components/SearchResults.vue'
+import MetricChoice from '../components/MetricChoice.vue'
+import type { Answers, Clarification } from '../bi'
 const ws = useWorkspace()
+const clarification = ref<{ prompt: Clarification; question: string; answers: Answers }>()
 const chats = ref<Chat[]>([]),
   items = ref<ResponseItem[]>([]),
   thread = ref(0),
@@ -80,6 +83,7 @@ async function list() {
 }
 function fresh() {
   tokensOpen.value = false
+  clarification.value = undefined
   token++
   busy.value = false
   thread.value = 0
@@ -124,10 +128,15 @@ async function remove(id: number) {
     notifyError(e)
   }
 }
-async function send(text = draft.value) {
+function answerChoice(key: string) {
+  const next = clarification.value
+  if (next) void send(next.question, { ...next.answers, [next.prompt.term]: key })
+}
+async function send(text = draft.value, answers: Answers = {}) {
   const question = text.trim()
   if (!question || busy.value) return
   const t = ++token
+  clarification.value = undefined
   tokensOpen.value = false
   pending.value = question
   error.value = ''
@@ -143,12 +152,19 @@ async function send(text = draft.value) {
         lastQuery.value = question
       }
     } else if (ws.source) {
-      const data = await api<ResponseItem>('/ask', {
+      const data = await api<ResponseItem | { clarification: Clarification }>('/ask', {
         sourceId: ws.source.id,
         question,
+        answers,
+        version: ws.source.currentId,
+        interactive: true,
         conversationId: thread.value,
       })
       if (t !== token) return
+      if ('clarification' in data) {
+        clarification.value = { prompt: data.clarification, question, answers }
+        return
+      }
       thread.value = data.conversation!.id
       items.value.push(data)
       void list()
@@ -175,7 +191,7 @@ async function retrieve(item: ResponseItem) {
   }
 }
 watch(
-  () => ws.source?.currentId,
+  [() => ws.source?.id, () => ws.source?.currentId],
   () => {
     chats.value = []
     fresh()
@@ -208,6 +224,19 @@ watch(
       </div>
       <div class="actions">
         <SourceSelect v-if="mode === 'data'" />
+        <button
+          v-if="
+            mode === 'data' &&
+            ws.source &&
+            ws.can('bi:report:view') &&
+            ws.can('bi:report:create') &&
+            ws.can('bi:query:execute')
+          "
+          class="btn-sm"
+          @click="$router.push({ path: '/reports', query: { tab: 'compose', source: ws.source.id } })"
+        >
+          {{ ui('一句话生成报表') }}
+        </button>
         <button v-if="mode === 'data'" :aria-label="ui('历史会话')" @click="history = !history">
           <History />
           {{ ui('历史') }}
@@ -241,7 +270,7 @@ watch(
     <div class="chat">
       <div ref="timeline" class="timeline" :aria-label="ui('对话内容')" tabindex="0">
         <Empty v-if="!ws.source && mode === 'data'" class="panel" />
-        <div v-else-if="!items.length && !busy && !hits && !error" class="welcome">
+        <div v-else-if="!items.length && !busy && !hits && !error && !clarification" class="welcome">
           <img src="/mark.svg" :alt="ui('知衡')" width="48" height="48" />
           <h2>{{ mode === 'data' ? ui('今天想分析什么？') : ui('想查找哪些知识？') }}</h2>
           <p>
@@ -318,6 +347,10 @@ watch(
             </div>
           </section>
           <SearchResults :hits="hits.items" :warning="hits.warning" />
+        </div>
+        <div v-if="clarification" class="stack turn">
+          <div class="q">{{ clarification.question }}</div>
+          <MetricChoice :question="clarification.prompt" @choose="answerChoice" />
         </div>
         <div v-if="pending" class="q">{{ pending }}</div>
         <div v-if="busy" class="row text-muted" role="status">

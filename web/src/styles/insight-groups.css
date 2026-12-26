@@ -1,0 +1,52 @@
+@container (max-width: 680px) {
+  table.insight-groups,
+  .insight-groups tbody,
+  .insight-groups tr {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .insight-groups thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .insight-groups tbody tr {
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+  .insight-groups tbody tr td {
+    display: grid;
+    min-width: 0;
+    max-width: 100%;
+    padding: 4px 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .insight-groups tbody tr td.break {
+    display: flex;
+    gap: 8px;
+    font-weight: 600;
+    align-items: center;
+    max-width: 100%;
+  }
+  .insight-groups td[data-field] {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: baseline;
+  }
+  .insight-groups td[data-field]::before {
+    content: attr(data-field);
+    text-align: left;
+    color: var(--muted);
+    font-size: 12px;
+    max-width: 32cqw;
+  }
+  .insight-groups td .bar {
+    grid-column: 2;
+    min-width: 0;
+  }
+}

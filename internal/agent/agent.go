@@ -131,7 +131,7 @@ func (m Remote) Plan(ctx context.Context, in Input) (core.Plan, error) {
 		return p, core.Fail(422, "未生成有效的受控查询，请说明指标和日期")
 	}
 	if mp.Clarify != "" {
-		return p, core.Bad("请明确指标、日期和一个可用的分组维度")
+		return p, clarificationReason(mp.Clarify)
 	}
 	p = core.Plan{Source: in.Source, Metrics: mp.Metrics, Group: mp.Group, From: mp.From, To: mp.To, FilterBy: mp.FilterBy, FilterValue: mp.FilterValue}
 	return p, p.Check(in.Spec)

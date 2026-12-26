@@ -3,11 +3,24 @@ import { ui, uiLabels } from '../i18n'
 
 import { ref, onBeforeUnmount, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Plus, RefreshCw, Play, Inbox, CalendarClock, Activity, PenLine, Workflow } from '@lucide/vue'
+import {
+  Plus,
+  RefreshCw,
+  Play,
+  Inbox,
+  CalendarClock,
+  Activity,
+  PenLine,
+  Workflow,
+  Sparkles,
+} from '@lucide/vue'
 import { api, message, notifyError, success } from '../api'
 import { useWorkspace } from '../stores/workspace'
 import { dateTime } from '../utils'
-import type { Report, Delivery, Result } from '../types'
+import type { Report, Delivery, ReportResult } from '../types'
+import ComposeReport from '../components/ComposeReport.vue'
+import MonitorCenter from '../components/MonitorCenter.vue'
+import ReportPreview from '../components/ReportPreview.vue'
 import Empty from '../components/Empty.vue'
 import ReportEditor from '../components/ReportEditor.vue'
 import QueryResult from '../components/QueryResult.vue'
@@ -15,14 +28,25 @@ import Modal from '../components/Modal.vue'
 const route = useRoute(),
   router = useRouter(),
   ws = useWorkspace()
-const tab = computed(() =>
-  route.query.tab === 'inbox' ? 'inbox' : route.query.tab === 'all' && ws.admin ? 'all' : 'list',
+const canCompose = computed(() =>
+  ['bi:ask:execute', 'bi:report:create', 'bi:query:execute'].every((code) => ws.can(code)),
+)
+const tab = computed(() => {
+  if (route.query.tab === 'compose' && canCompose.value) return 'compose'
+  return route.query.tab === 'inbox' ? 'inbox' : route.query.tab === 'all' && ws.admin ? 'all' : 'list'
+})
+watch(
+  () => route.query.source,
+  (source) => {
+    if (tab.value === 'compose' && ws.live.some((s) => s.id === Number(source))) ws.selected = Number(source)
+  },
+  { immediate: true },
 )
 const reports = ref<Report[]>([]),
   deliveries = ref<Delivery[]>([]),
   active = ref<Report>(),
   show = ref(false)
-const result = ref<Result>(),
+const result = ref<ReportResult>(),
   selected = ref<Delivery>(),
   running = ref(0),
   busy = ref(false),
@@ -55,6 +79,7 @@ async function load(silent = false) {
   error.value = ''
   if (!silent) busy.value = true
   try {
+    if (tab.value === 'compose') return
     if (tab.value === 'list') {
       const rows = await api<Report[]>('/reports')
       if (id === token) reports.value = rows
@@ -116,7 +141,7 @@ async function retry(item: Delivery) {
 async function open(d: Delivery) {
   running.value = d.id
   try {
-    result.value = await api<Result>('/deliveries/' + d.id)
+    result.value = await api<ReportResult>('/deliveries/' + d.id)
     selected.value = d
   } catch (e) {
     notifyError(e)
@@ -130,14 +155,20 @@ async function open(d: Delivery) {
     <div class="title-row">
       <div>
         <h1>{{ ui('自动报表') }}</h1>
-        <p>{{ ui('按北京时间生成，送达每位收件人的平台收件箱。') }}</p>
+        <p>
+          {{
+            tab === 'compose'
+              ? ui('描述要看的业务指标、统计期间和分析维度。')
+              : ui('按北京时间生成，送达每位收件人的平台收件箱。')
+          }}
+        </p>
       </div>
       <div class="actions">
         <button v-if="ws.can('ai:flow:receive')" class="flat" @click="router.push('/workflows?tab=inbox')">
           <Workflow />
           {{ ui('工作流收件箱') }}
         </button>
-        <button :aria-label="ui('刷新列表')" :disabled="busy" @click="load()">
+        <button v-if="tab !== 'compose'" :aria-label="ui('刷新列表')" :disabled="busy" @click="load()">
           <RefreshCw :class="{ spin: busy }" />
         </button>
         <button class="primary" :disabled="!ws.live.length" v-if="ws.can('bi:report:create')" @click="edit()">
@@ -147,6 +178,19 @@ async function open(d: Delivery) {
       </div>
     </div>
     <div class="tabs">
+      <button v-if="canCompose" :class="{ selected: tab === 'compose' }" @click="showTab('compose')">
+        <Sparkles />
+        {{ ui('一句话生成报表') }}
+      </button>
+      <button
+        v-if="ws.can('bi:card:view') && ws.can('bi:query:execute')"
+        @click="
+          $router.push({ path: '/cards', query: { tab: 'smart', sources: String(ws.source?.id || '') } })
+        "
+      >
+        <Sparkles />
+        {{ ui('跨库看板') }}
+      </button>
       <button :class="{ selected: tab === 'list' }" @click="showTab('list')">
         <CalendarClock />
         {{ ws.admin ? ui('全部报表') : ui('我的报表') }}
@@ -160,7 +204,9 @@ async function open(d: Delivery) {
         {{ ui('分发记录') }}
       </button>
     </div>
-    <div class="panel">
+    <MonitorCenter v-if="tab === 'inbox' && ws.can('bi:card:view') && ws.can('bi:query:execute')" />
+    <ComposeReport v-if="tab === 'compose'" @saved="showTab('list')" />
+    <div class="panel" v-else>
       <Empty v-if="error || busy" :error="error" :busy="busy" />
       <template v-else-if="tab === 'list'">
         <Empty v-if="!ws.live.length" />
@@ -299,7 +345,7 @@ async function open(d: Delivery) {
     <small v-if="tab === 'list'">
       {{ ui('同一版本每天只为每位收件人生成一份。将生成方式改为手动即可暂停定时分发。') }}
     </small>
-    <small v-else>{{ ui('仅显示最近 100 条记录。只有本人能打开自己的报表。') }}</small>
+    <small v-else-if="tab !== 'compose'">{{ ui('仅显示最近 100 条记录。只有本人能打开自己的报表。') }}</small>
     <ReportEditor
       v-if="show"
       :item="active"
@@ -318,7 +364,8 @@ async function open(d: Delivery) {
       wide
       @close="selected = undefined"
     >
-      <QueryResult :data="result" report />
+      <ReportPreview v-if="result.layout" :data="result" />
+      <QueryResult v-else :data="result" report />
     </Modal>
   </div>
 </template>

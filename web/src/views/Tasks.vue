@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import { ui, uiLabels } from '../i18n'
 
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Plus, RefreshCw, ChevronRight, Clock3 } from '@lucide/vue'
 import { useWorkspace } from '../stores/workspace'
-import { api, message, notifyError, success } from '../api'
+import { api, ApiError, message, notifyError, success } from '../api'
 import { dateTime } from '../utils'
 import QueryResult from '../components/QueryResult.vue'
+import InsightReport from '../components/InsightReport.vue'
+import { insights, type Analysis } from '../insights'
 import type { Result, Task, TaskEvent } from '../types'
 import Modal from '../components/Modal.vue'
 import Empty from '../components/Empty.vue'
 const ws = useWorkspace()
+const route = useRoute(),
+  router = useRouter()
+const followup = ref(false),
+  stale = ref(false),
+  analysis = ref<Analysis>()
+let sequence = 0
 const list = ref<Task[]>([]),
   selected = ref<Task>(),
   history = ref<TaskEvent[]>([]),
@@ -25,18 +34,42 @@ const editing = ref(false),
 const linked = ref<Result>(),
   fetching = ref(false),
   publish = ref(false)
-async function checkLink() {
+watch(
+  () => ws.live.map((v) => v.id + '-' + v.currentId).join(','),
+  () => {
+    if (
+      analysis.value?.sources.some((s) => !ws.live.some((v) => v.id === s.id && v.currentId === s.version))
+    ) {
+      analysis.value = undefined
+      stale.value = true
+    }
+  },
+)
+async function checkLink(latest = false) {
   const item = selected.value
   if (!item || fetching.value) return
   problem.value = ''
   fetching.value = true
+  const current = sequence
   try {
+    if (followup.value) {
+      const value = await insights.review(item.id, latest)
+      if (current === sequence && item.id === selected.value?.id) {
+        analysis.value = value
+        stale.value = false
+      }
+      return
+    }
     const value = await api<Result>('/tasks/' + item.id + '/query', {})
     if (item.id === selected.value?.id) linked.value = value
   } catch (e) {
-    if (item.id === selected.value?.id) problem.value = message(e)
+    if (current === sequence && item.id === selected.value?.id) {
+      stale.value = followup.value && !latest && e instanceof ApiError && e.status === 409
+      problem.value = stale.value ? '' : message(e)
+      analysis.value = undefined
+    }
   } finally {
-    fetching.value = false
+    if (current === sequence) fetching.value = false
   }
 }
 const form = ref({ title: '', assigneeId: 0, body: '' })
@@ -96,6 +129,25 @@ async function load() {
   }
 }
 onMounted(load)
+watch(
+  () => route.query.id,
+  (v) => {
+    if (route.path !== '/tasks') return
+    const id = Number(v)
+    if (Number.isSafeInteger(id) && id > 0) void open(id)
+    else if (v == null) {
+      sequence++
+      selected.value = undefined
+    }
+  },
+  { immediate: true },
+)
+function close() {
+  sequence++
+  selected.value = undefined
+  analysis.value = undefined
+  if (route.query.id) void router.replace('/tasks')
+}
 function create() {
   form.value = { title: '', assigneeId: 0, body: '' }
   editing.value = true
@@ -103,8 +155,14 @@ function create() {
   ws.loadPeople().catch(notifyError)
 }
 async function open(id: number) {
+  const current = ++sequence
   try {
-    const out = await api<{ task: Task; events: TaskEvent[] }>('/tasks/' + id)
+    const out = await api<{ task: Task; events: TaskEvent[]; followup?: boolean }>('/tasks/' + id)
+    if (current !== sequence) return
+    followup.value = !!out.followup
+    stale.value = false
+    analysis.value = undefined
+    fetching.value = false
     selected.value = out.task
     linked.value = undefined
     publish.value = false
@@ -133,7 +191,7 @@ async function change(action: string) {
         body: body.value.trim(),
         publish: action === 'approve' && publish.value,
       })
-    selected.value = undefined
+    close()
     editing.value = false
     success(action === 'approve' && publish.value ? ui('验收通过，已写入部门知识库') : ui('任务已更新'))
     await load()
@@ -267,9 +325,9 @@ async function change(action: string) {
     </Modal>
     <Modal
       v-if="selected"
-      :wide="!!selected.releaseId"
+      :wide="!!selected.releaseId || followup"
       :title="ui('任务 #') + selected.id"
-      @close="!saving && (selected = undefined)"
+      @close="!saving && close()"
     >
       <div class="stack">
         <div class="spread">
@@ -282,10 +340,29 @@ async function change(action: string) {
         <div v-if="selected.documentId" class="alert">
           {{ ui('已归档到部门知识库 · 文档 #{0}', selected.documentId) }}
         </div>
+        <template v-if="followup">
+          <div class="spread wrap">
+            <div class="stack tight">
+              <b>{{ ui('经营分析') }}</b>
+              <small>{{ ui('按你的当前权限复算，数据版本变化后不再显示旧结果。') }}</small>
+            </div>
+            <button :disabled="fetching" @click="checkLink()">
+              {{ fetching ? ui('正在取数…') : ui('按我的权限复核') }}
+            </button>
+          </div>
+          <div v-if="stale" class="alert spread wrap">
+            {{ ui('任务引用的版本已变化。若指标和权限定义相同，可按原日期重新计算。') }}
+            <button :disabled="fetching" @click="checkLink(true)">{{ ui('用最新版复核原日期') }}</button>
+          </div>
+          <div v-if="analysis?.rebased" class="alert">
+            {{ ui('以下为新版本对原日期的复算，数值可能与派单时不同。') }}
+          </div>
+          <InsightReport v-if="analysis" :report="analysis" />
+        </template>
         <template v-if="selected.releaseId && selected.stage !== 'canceled'">
           <div class="spread wrap">
             <b>{{ ui('复核数据 · v{0}', selected.releaseId) }}</b>
-            <button :disabled="fetching" @click="checkLink">
+            <button :disabled="fetching" @click="checkLink()">
               {{ fetching ? ui('正在取数…') : ui('按我的权限取数') }}
             </button>
           </div>
@@ -352,7 +429,7 @@ async function change(action: string) {
           >
             {{ ui('提交成果') }}
           </button>
-          <button v-else @click="selected = undefined">{{ ui('关闭') }}</button>
+          <button v-else @click="close">{{ ui('关闭') }}</button>
         </template>
       </template>
     </Modal>

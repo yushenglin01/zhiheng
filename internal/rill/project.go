@@ -14,13 +14,25 @@ import (
 type obj = map[string]any
 
 func formula(m core.Metric) string {
-	f := "n_" + m.Field
-	g := "n_" + m.Denom
+	// Field keys are validated by Spec.Validate. Compare the UTF-8 bytes of
+	// the value so neither SQL syntax nor template syntax reaches Rill.
+	conditional := func(expr string) string {
+		if m.WhereField == "" {
+			return expr
+		}
+		return fmt.Sprintf("CASE WHEN hex(%s) = '%X' THEN %s END", m.WhereField, m.WhereValue, expr)
+	}
+	f := conditional("n_" + m.Field)
+	g := conditional("n_" + m.Denom)
+	var expression string
 	switch m.Agg {
 	case "count":
+		if m.WhereField != "" {
+			return "count(" + conditional("1") + ")"
+		}
 		return "count(*)"
 	case "distinct":
-		return "count(distinct " + m.Field + ")"
+		return "count(distinct " + conditional(m.Field) + ")"
 	case "ratio":
 		scale := ""
 		if m.Unit == "%" {
@@ -28,10 +40,14 @@ func formula(m core.Metric) string {
 		}
 		return scale + "sum(" + f + ") / nullif(sum(" + g + "),0)"
 	case "difference":
-		return "sum(" + f + ") - sum(" + g + ")"
+		expression = "sum(" + f + ") - sum(" + g + ")"
 	default:
-		return m.Agg + "(" + f + ")"
+		expression = m.Agg + "(" + f + ")"
 	}
+	if m.Divisor > 1 {
+		return fmt.Sprintf("(%s) / %d", expression, m.Divisor)
+	}
+	return expression
 }
 
 // Compile is a one-way translation of a verified schema. Neither UI nor LLM can submit SQL.
@@ -83,12 +99,18 @@ func Compile(s core.Spec, cols []core.Column, url string) (map[string][]byte, er
 	if len(excl) > 0 {
 		security["exclude"] = excl
 	}
+	// The aggregation-only link view is never part of Explore. Only a
+	// server-bound request for a validated grain can access its scope keys.
+	linkSecurity := obj{"access": "(" + access + ") AND strpos({{ as_sql_string .user.zh_fields }}, '|scope_dept|') > 0", "row_filter": security["row_filter"], "exclude": excl}
+	linkDim := append(dim, obj{"name": "scope_dept", "column": "scope_dept", "display_name": "关联范围"})
+	linkMeasures := append(meas, obj{"name": "__zh_rows", "expression": "count(*)", "display_name": "关联行数"})
 	defs := map[string]obj{
 		"rill.yaml":                  {"compiler": "rillv1", "display_name": "知衡", "olap_connector": "duckdb"},
 		"connectors/duckdb.yaml":     {"type": "connector", "driver": "duckdb"},
 		"models/zh_input.yaml":       {"type": "model", "connector": "https", "materialize": true, "path": url},
 		"models/zh_fact.yaml":        {"type": "model", "connector": "duckdb", "sql": "SELECT " + strings.Join(colsSQL, ", ") + " FROM zh_input"},
 		"metrics/zh_view.yaml":       {"type": "metrics_view", "model": "zh_fact", "timeseries": "event_time", "dimensions": dim, "measures": meas, "security": security},
+		"metrics/zh_link.yaml":       {"type": "metrics_view", "model": "zh_fact", "timeseries": "event_time", "dimensions": linkDim, "measures": linkMeasures, "security": linkSecurity},
 		"dashboards/zh_explore.yaml": {"type": "explore", "metrics_view": "zh_view", "display_name": "指标探索", "dimensions": "*", "measures": "*", "security": obj{"access": access}},
 	}
 	out := map[string][]byte{}

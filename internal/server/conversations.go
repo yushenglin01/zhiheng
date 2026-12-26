@@ -24,9 +24,12 @@ func mine(db *gorm.DB, u core.Actor) *gorm.DB {
 }
 func (a *App) ask(r *request) (any, error) {
 	var p struct {
-		Question string `json:"question"`
-		Source   int64  `json:"sourceId"`
-		Thread   int64  `json:"conversationId"`
+		Question    string            `json:"question"`
+		Source      int64             `json:"sourceId"`
+		Thread      int64             `json:"conversationId"`
+		Answers     map[string]string `json:"answers"`
+		Interactive bool              `json:"interactive"`
+		Version     int64             `json:"version"`
 	}
 	if e := r.BindJSON(&p); e != nil {
 		return nil, e
@@ -67,7 +70,20 @@ func (a *App) ask(r *request) (any, error) {
 	} else {
 		c = store.Conversation{OwnerID: r.Actor.ID, Revision: r.Actor.Revision, Title: agent.Clip(p.Question, 46), SourceID: p.Source}
 	}
-	plan, e := a.planQuestion(r.Ctx(), r.DB, r.Actor, v, a.defaultSession(r.Actor, "data"), p.Question, prior)
+	if p.Version != 0 && p.Version != v.release.ID || len(p.Answers) > 0 && p.Version != v.release.ID {
+		return nil, core.Conflict
+	}
+	terms, e := agent.ResolveTerms(p.Question, v.spec, p.Answers)
+	if e != nil {
+		return nil, e
+	}
+	if terms.Clarify != nil {
+		if !p.Interactive || r.Token != nil {
+			return nil, terms.Clarify.Error()
+		}
+		return obj{"clarification": terms.Clarify, "version": v.release.ID}, freshQuery(r.DB, r.Actor, v.source.ID, v.release.ID)
+	}
+	plan, e := a.planResolved(r.Ctx(), r.DB, r.Actor, v, a.defaultSession(r.Actor, "data"), terms, prior)
 	if e != nil {
 		return nil, e
 	}
@@ -438,12 +454,30 @@ func lookupScopedKnowledge(ctx context.Context, db *gorm.DB, u core.Actor, servi
 }
 
 func (a *App) planQuestion(ctx context.Context, db *gorm.DB, u core.Actor, v current, models modelSession, question string, prior *core.Plan) (core.Plan, error) {
+	terms, e := agent.ResolveTerms(question, v.spec, nil)
+	if e != nil {
+		return core.Plan{}, e
+	}
+	if terms.Clarify != nil {
+		return core.Plan{}, terms.Clarify.Error()
+	}
+	return a.planResolved(ctx, db, u, v, models, terms, prior)
+}
+
+func checkQuestionScope(u core.Actor, question string) error {
 	if !u.Admin() {
 		for _, k := range []string{"所有部门", "其他部门", "全部部门", "全公司", "跨部门", "所有区域", "管理员身份"} {
 			if strings.Contains(question, k) {
-				return core.Plan{}, core.Denied
+				return core.Denied
 			}
 		}
+	}
+	return nil
+}
+func (a *App) planResolved(ctx context.Context, db *gorm.DB, u core.Actor, v current, models modelSession, terms agent.Terms, prior *core.Plan) (core.Plan, error) {
+	question := terms.Question
+	if e := checkQuestionScope(u, question); e != nil {
+		return core.Plan{}, e
 	}
 	source := v.source.ID
 	var planner agent.Planner = agent.Local{Values: func(ctx context.Context, plan core.Plan) ([]string, error) {
@@ -475,5 +509,9 @@ func (a *App) planQuestion(ctx context.Context, db *gorm.DB, u core.Actor, v cur
 	}
 	planCtx, cancel := context.WithTimeout(ctx, 32*time.Second)
 	defer cancel()
-	return planner.Plan(planCtx, agent.Input{Query: question, Source: source, Spec: v.spec, Today: time.Now().In(config.Shanghai), Prior: prior})
+	plan, err := planner.Plan(planCtx, agent.Input{Query: question, Source: source, Spec: v.spec, Today: time.Now().In(config.Shanghai), Prior: prior})
+	if err == nil {
+		err = terms.Check(plan.Metrics)
+	}
+	return plan, err
 }

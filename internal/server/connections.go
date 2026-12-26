@@ -23,29 +23,70 @@ func (a *App) readSnapshot(ctx context.Context, in data.Input) (data.Snapshot, e
 	if in.Kind == "csv" || !strings.HasPrefix(in.Alias, "@") {
 		return in.Read(ctx, a.Cfg.Services)
 	}
-	var conn store.PGConnection
-	if err := a.DB.WithContext(ctx).Where("alias=? AND active", in.Alias).First(&conn).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return data.Snapshot{}, core.Bad("只读连接已停用或不存在")
+	return withConnection(ctx, a, in.Alias, func(c config.Connection) (data.Snapshot, error) {
+		return in.Read(ctx, config.Services{Sources: map[string]config.Connection{in.Alias: c}})
+	})
+}
+
+func withConnection[T any](ctx context.Context, a *App, alias string, read func(config.Connection) (T, error)) (T, error) {
+	var zero T
+	if !strings.HasPrefix(alias, "@") {
+		c, ok := a.Cfg.Services.Sources[alias]
+		if !ok {
+			return zero, core.Bad("请先选择已登记的连接")
 		}
-		return data.Snapshot{}, err
+		return read(c)
+	}
+	var conn store.PGConnection
+	if err := a.DB.WithContext(ctx).Where("alias=? AND active", alias).First(&conn).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return zero, core.Bad("只读连接已停用或不存在")
+		}
+		return zero, err
 	}
 	cfg, err := data.ResolveConnection(a.Cfg, conn)
 	if err != nil {
-		return data.Snapshot{}, err
+		return zero, err
 	}
-	snap, e := in.Read(ctx, config.Services{Sources: map[string]config.Connection{in.Alias: cfg}})
+	snap, e := read(cfg)
 	if e != nil {
-		return data.Snapshot{}, e
+		return zero, e
 	}
 	var count int64
 	if e = a.DB.WithContext(ctx).Model(&store.PGConnection{}).Where("id=? AND active AND revision=?", conn.ID, conn.Revision).Count(&count).Error; e != nil {
-		return data.Snapshot{}, e
+		return zero, e
 	}
 	if count != 1 {
-		return data.Snapshot{}, core.Conflict
+		return zero, core.Conflict
 	}
 	return snap, nil
+}
+
+func (a *App) readCatalog(ctx context.Context, in data.CatalogRequest) (data.CatalogPage, error) {
+	return withConnection(ctx, a, in.Alias, func(c config.Connection) (data.CatalogPage, error) {
+		return data.Catalog(ctx, c, in)
+	})
+}
+
+func (a *App) sourceCatalog(r *request) (any, error) {
+	if r.Token != nil {
+		return nil, core.Denied
+	}
+	if !a.limiter.Take("catalog:"+r.Actor.Login, 45, time.Minute) {
+		return nil, core.Fail(429, "查询目录过于频繁")
+	}
+	var in data.CatalogRequest
+	if e := r.BindJSON(&in); e != nil {
+		return nil, e
+	}
+	page, e := a.readCatalog(r.Ctx(), in)
+	if e != nil {
+		return nil, e
+	}
+	if e = store.Fresh(r.DB, r.Actor); e != nil {
+		return nil, e
+	}
+	return page, r.Audit(r.DB, "source.catalog", in.Kind+" · "+in.Schema+" "+in.Table)
 }
 
 func (a *App) connections(r *request) (any, error) {

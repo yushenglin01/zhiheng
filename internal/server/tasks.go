@@ -41,7 +41,13 @@ func (a *App) task(r *request) (any, error) {
 	if e := r.DB.Where("task_id=?", t.ID).Order("revision").Find(&history).Error; e != nil {
 		return nil, e
 	}
-	return obj{"task": t, "events": history}, nil
+	var linked int64
+	if r.Token == nil && t.Stage != "canceled" && (t.OwnerID == r.Actor.ID || t.AssigneeID == r.Actor.ID) {
+		if e := r.DB.Model(&analyticsFollowup{}).Where("task_id=?", t.ID).Count(&linked).Error; e != nil {
+			return nil, e
+		}
+	}
+	return obj{"task": t, "events": history, "followup": linked == 1}, nil
 }
 
 // Re-execute the task's original plan with the viewer's identity. Refuse

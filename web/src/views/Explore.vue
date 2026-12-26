@@ -157,6 +157,7 @@ watch(
                   <th>{{ ui('聚合') }}</th>
                   <th>{{ ui('单位') }}</th>
                   <th>{{ ui('业务说明') }}</th>
+                  <th>{{ ui('别名') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -166,9 +167,16 @@ watch(
                   <td>{{ aggs[m.agg] }}</td>
                   <td>{{ m.unit || '—' }}</td>
                   <td class="wrap-cell">{{ m.note || '—' }}</td>
+                  <td class="wrap-cell">{{ m.aliases || '—' }}</td>
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div class="row wrap" v-if="ws.source.spec.dimensions?.length">
+            <b>{{ ui('分组与筛选维度') }}</b>
+            <span class="tag" v-for="d in ws.source.spec.dimensions" :key="d.key">
+              {{ d.name }} {{ d.aliases }}
+            </span>
           </div>
         </div>
       </Modal>

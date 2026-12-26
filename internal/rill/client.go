@@ -48,7 +48,7 @@ func (r *Client) JWKS(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(obj{"keys": []obj{{"kty": "RSA", "use": "sig", "alg": "RS256", "kid": r.kid, "n": enc(r.key.N.Bytes()), "e": enc(big.NewInt(int64(r.key.E)).Bytes())}}})
 }
-func Instance(id int64) string { return "zh_v2_" + strconv.FormatInt(id, 10) }
+func Instance(id int64) string { return "zh_v3_" + strconv.FormatInt(id, 10) }
 func (r *Client) ForSpace(id int64) *Client {
 	return &Client{spaceID: id, cfg: r.cfg, key: r.key, http: r.http, kid: r.kid}
 }
@@ -56,7 +56,7 @@ func (r *Client) instance(id int64) string {
 	if r.spaceID == 0 {
 		return Instance(id)
 	}
-	return fmt.Sprintf("zh_s%d_v2_%d", r.spaceID, id)
+	return fmt.Sprintf("zh_s%d_v3_%d", r.spaceID, id)
 }
 func (r *Client) feedPrefix() string {
 	if r.spaceID == 0 {
@@ -195,7 +195,7 @@ func (r *Client) Build(ctx context.Context, release int64, s core.Spec, cols []c
 				ready[v.Meta.Name.Name] = true
 			}
 		}
-		if ready["zh_input"] && ready["zh_fact"] && ready["zh_view"] && ready["zh_explore"] {
+		if ready["zh_input"] && ready["zh_fact"] && ready["zh_view"] && ready["zh_link"] && ready["zh_explore"] {
 			return nil
 		}
 	}

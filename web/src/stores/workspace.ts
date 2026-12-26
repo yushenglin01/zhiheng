@@ -12,6 +12,25 @@ export const useWorkspace = defineStore('workspace', () => {
     aliases = ref<Alias[]>([])
   const setup = ref<Session['setup']>('')
   const question = ref('')
+  const attention = ref(0)
+  let readVersion = 0
+  function setAttention(count: number) {
+    readVersion++
+    attention.value = count
+  }
+  async function refreshAttention() {
+    if (!['bi:card:view', 'bi:report:view', 'bi:query:execute'].every((code) => can(code))) {
+      setAttention(0)
+      return
+    }
+    const version = ++readVersion
+    try {
+      const value = await api<{ count: number }>('/monitors?attention=1')
+      if (version === readVersion) attention.value = value.count
+    } catch {
+      if (version === readVersion) attention.value = 0
+    }
+  }
   const access = ref<AccessSet>()
   const codeSet = computed(() => new Set(access.value?.codes))
   function can(...codes: string[]) {
@@ -38,6 +57,7 @@ export const useWorkspace = defineStore('workspace', () => {
     source = computed(() => live.value.find((v) => v.id === selected.value) || live.value[0])
   const publishing = computed(() => sources.value.some((s) => isBusy(s.latest?.phase)))
   function clear() {
+    setAttention(0)
     setup.value = ''
     question.value = ''
     setSession('')
@@ -69,6 +89,7 @@ export const useWorkspace = defineStore('workspace', () => {
   async function reload() {
     if (!user.value || user.value.mustChange) return
     await loadAccess()
+    void refreshAttention()
     await Promise.all([
       can('bi:query:execute', 'data:source:view', 'data:metric:view') ? loadSources() : undefined,
       can('system:user:view', 'system:policy:preview', 'task:task:view', 'bi:report:view')
@@ -90,6 +111,8 @@ export const useWorkspace = defineStore('workspace', () => {
     }
   }
   return {
+    attention,
+    setAttention,
     access,
     setup,
     can,

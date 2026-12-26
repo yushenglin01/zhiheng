@@ -77,21 +77,36 @@ type Column struct {
 	Type string `json:"type"`
 }
 type Metric struct {
-	Key   string `json:"key"`
-	Name  string `json:"name"`
-	Agg   string `json:"agg"`
-	Field string `json:"field"`
-	Denom string `json:"denominator"`
-	Unit  string `json:"unit"`
-	Level string `json:"level"`
-	Note  string `json:"note"`
+	Aliases    string `json:"aliases,omitempty"`
+	Divisor    int    `json:"divisor,omitempty"`
+	WhereField string `json:"whereField,omitempty"`
+	WhereValue string `json:"whereValue,omitempty"`
+	Key        string `json:"key"`
+	Name       string `json:"name"`
+	Agg        string `json:"agg"`
+	Field      string `json:"field"`
+	Denom      string `json:"denominator"`
+	Unit       string `json:"unit"`
+	Level      string `json:"level"`
+	Note       string `json:"note"`
 }
 type Dimension struct {
-	Key   string `json:"key"`
-	Name  string `json:"name"`
-	Level string `json:"level"`
+	Key     string `json:"key"`
+	Name    string `json:"name"`
+	Level   string `json:"level"`
+	Aliases string `json:"aliases,omitempty"`
+}
+
+// Business is the reviewed context of a source version. Keep the physical
+// grain and the free-form source description inside the management boundary.
+type Business struct {
+	Topic    string   `json:"topic"`
+	Grain    string   `json:"grain"`
+	Calendar string   `json:"calendar"`
+	UniqueBy []string `json:"uniqueBy,omitempty"`
 }
 type Spec struct {
+	Business    *Business   `json:"business,omitempty"`
 	Owner       string      `json:"ownerField,omitempty"`
 	Audience    string      `json:"audience,omitempty"`
 	Departments []string    `json:"departments,omitempty"`
@@ -107,6 +122,7 @@ func (s Spec) For(a Actor) Spec {
 		return r
 	}
 	if a.Admin() {
+		r.Business = s.Business
 		r.Audience = s.Audience
 		r.Departments = s.Departments
 		r.Date = s.Date
@@ -123,6 +139,7 @@ func (s Spec) For(a Actor) Spec {
 			if !a.Admin() {
 				m.Field = ""
 				m.Denom = ""
+				m.WhereField, m.WhereValue = "", ""
 			}
 			r.Metrics = append(r.Metrics, m)
 		}
@@ -171,6 +188,9 @@ func (s Spec) Validate(cols []Column) error {
 	}
 	if s.Owner != "" && (s.Owner == s.Date || s.Owner == s.Dept || fields[s.Owner] != "text") {
 		return Bad("本人范围需要独立的文本账号列")
+	}
+	if err := s.validateDictionary(fields); err != nil {
+		return err
 	}
 	if fields[s.Date] != "date" || s.Date == s.Dept || fields[s.Dept] == "" {
 		return Bad("请选择有效的日期列与独立的部门列")

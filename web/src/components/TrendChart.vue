@@ -21,7 +21,9 @@ const chart = computed(() => {
   const w = Math.max(50, width.value - right - left),
     n = seriesRows.value.length
   const scale = niceScale(
-    seriesRows.value.flatMap((r) => props.metrics.map((m) => Number(r[m.key]))).filter(Number.isFinite),
+    seriesRows.value
+      .flatMap((r) => props.metrics.flatMap((m) => (r[m.key] == null ? [] : [Number(r[m.key])])))
+      .filter(Number.isFinite),
   )
   const x = (i: number) => (n === 1 ? left + w / 2 : left + (i * w) / Math.max(n - 1, 1))
   const y = (v: number) => top + ((scale.max - v) / (scale.max - scale.min)) * (bottom - top)
@@ -168,6 +170,7 @@ onBeforeUnmount(() => ob?.disconnect())
       aria-live="polite"
     >
       <b>{{ seriesRows[active].day }}</b>
+      <small v-if="seriesRows[active].__day">/ {{ seriesRows[active].__day }}</small>
       <div v-for="s in chart.series" :key="s.m.key" class="spread">
         <span>
           <i class="dot" :style="{ color: s.color }" />

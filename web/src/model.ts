@@ -37,6 +37,14 @@ export function inferSpec(cols: Column[]): Spec {
   return { dateField, deptField, dimensions, metrics }
 }
 export function formula(m: Metric, cols: Column[]) {
+  let result = baseFormula(m, cols)
+  if (m.divisor && m.divisor > 1) result = '(' + result + ') ÷ ' + m.divisor
+  if (m.whereField)
+    result =
+      (cols.find((c) => c.key === m.whereField)?.name || '未映射') + ' = ' + m.whereValue + ' · ' + result
+  return result
+}
+function baseFormula(m: Metric, cols: Column[]) {
   const field = (k: string) => cols.find((c) => c.key === k)?.name || '未映射'
   if (m.agg === 'count') return '记录行数'
   if (m.agg === 'ratio')

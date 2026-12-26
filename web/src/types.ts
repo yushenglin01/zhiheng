@@ -33,11 +33,15 @@ export interface Session {
 }
 export type Agg = 'count' | 'sum' | 'avg' | 'min' | 'max' | 'distinct' | 'ratio' | 'difference'
 export interface Dimension {
+  aliases?: string
   key: string
   name: string
   level: Role
 }
 export interface Metric extends Dimension {
+  divisor?: number
+  whereField?: string
+  whereValue?: string
   agg: Agg
   field: string
   denominator: string
@@ -45,6 +49,7 @@ export interface Metric extends Dimension {
   note: string
 }
 export interface Spec {
+  business?: { topic: string; grain: string; calendar: string; uniqueBy?: string[] }
   audience?: '' | 'admin' | 'selected'
   departments?: string[]
   ownerField?: string
@@ -172,6 +177,7 @@ export interface ResponseItem {
   conversation?: Chat
 }
 export interface Report {
+  layout?: ReportLayout
   id: number
   name: string
   sourceId: number
@@ -186,6 +192,17 @@ export interface Report {
   query: Plan
   revision: number
   lastDate: string
+}
+export interface ReportLayout {
+  more: string[] | null
+  compare: boolean
+}
+export interface ReportResult extends Result {
+  layout?: ReportLayout
+  extra?: Result[]
+  previous?: Result[]
+  insights?: string[]
+  changes?: Record<string, string>
 }
 export interface Delivery {
   id: number

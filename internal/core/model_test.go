@@ -9,7 +9,7 @@ import (
 var columns = []Column{{"c0", "日期", "date"}, {"c1", "部门", "text"}, {"c2", "城市", "text"}, {"c3", "金额", "number"}, {"c4", "订单", "number"}}
 
 func catalog() Spec {
-	return Spec{Date: "c0", Dept: "c1", Dimensions: []Dimension{{"c1", "部门", "admin"}, {"c2", "城市", "member"}}, Metrics: []Metric{
+	return Spec{Date: "c0", Dept: "c1", Dimensions: []Dimension{{Key: "c1", Name: "部门", Level: "admin"}, {Key: "c2", Name: "城市", Level: "member"}}, Metrics: []Metric{
 		{Key: "sales", Name: "收入", Agg: "sum", Field: "c3", Level: "member"},
 		{Key: "avg", Name: "客单", Agg: "ratio", Field: "c3", Denom: "c4", Level: "manager"},
 		{Key: "count_all", Name: "记录", Agg: "count", Level: "admin"},

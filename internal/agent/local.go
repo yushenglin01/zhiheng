@@ -20,12 +20,16 @@ type Local struct {
 func modelCatalog(s core.Spec) map[string]any {
 	dims, metrics := []map[string]string{}, []map[string]string{}
 	for _, d := range s.Dimensions {
-		dims = append(dims, map[string]string{"key": d.Key, "name": d.Name})
+		dims = append(dims, map[string]string{"key": d.Key, "name": d.Name, "aliases": d.Aliases})
 	}
 	for _, m := range s.Metrics {
-		metrics = append(metrics, map[string]string{"key": m.Key, "name": m.Name, "unit": m.Unit, "note": m.Note})
+		metrics = append(metrics, map[string]string{"key": m.Key, "name": m.Name, "unit": m.Unit, "note": m.Note, "aliases": m.Aliases, "aggregation": m.Agg})
 	}
-	return map[string]any{"metrics": metrics, "dimensions": dims}
+	result := map[string]any{"metrics": metrics, "dimensions": dims}
+	if s.Business != nil {
+		result["business"] = map[string]string{"topic": s.Business.Topic, "grain": s.Business.Grain, "calendar": s.Business.Calendar}
+	}
+	return result
 }
 
 var unsupported = regexp.MustCompile("为什么|归因|原因|预测|同比|环比|涨了|降了|高于|大于|小于|排名前|前[0-9]+|≥|≤|<|>|同比增长|增长率|平均每天|平均每人")
@@ -37,12 +41,16 @@ var unknownText = core.Bad("有条件无法识别，未执行汇总。请使用�
 
 func compact(s string) string { return strings.ToLower(whitespace.ReplaceAllString(s, "")) }
 
+const filterLiteral = `\s*(?:=|＝|为|:|：)\s*(?:["“「]([^"”」]+)["”」]|([^\s,，。?？、]+))`
+
+var valueAfterDimension = regexp.MustCompile("^" + filterLiteral)
+
 func parseFilter(q string, s core.Spec) (string, string, string, error) {
 	var key, value string
 	for _, d := range s.Dimensions {
 		// Quotes support embedded spaces. Blank values, more than one condition
 		// and additional unexplained words will be rejected rather than dropped.
-		re := regexp.MustCompile(`(?i)` + regexp.QuoteMeta(d.Name) + `\s*(?:=|＝|为|:|：)\s*(?:["“「]([^"”」]+)["”」]|([^\s,，。?？、]+))`)
+		re := regexp.MustCompile(`(?i)` + regexp.QuoteMeta(d.Name) + filterLiteral)
 		m := re.FindAllStringSubmatch(q, -1)
 		if len(m) == 0 {
 			continue

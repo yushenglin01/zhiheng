@@ -3,6 +3,7 @@ package office
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"io"
@@ -116,6 +117,13 @@ func groupLabel(row core.Row, group string) string {
 }
 
 func numeric(v any) (string, bool) {
+	if value, ok := v.(json.Number); ok {
+		raw := value.String()
+		if _, err := value.Float64(); err == nil && json.Valid([]byte(raw)) {
+			return raw, true
+		}
+		return "", false
+	}
 	n, ok := v.(float64)
 	if !ok || math.IsNaN(n) || math.IsInf(n, 0) {
 		return "", false
