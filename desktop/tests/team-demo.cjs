@@ -11,7 +11,9 @@ const { setTimeout: delay } = require('node:timers/promises')
 const root = resolve(__dirname, '../..')
 const port = process.env.CODEX_DEMO_PORT || '8722'
 assert(/^872[2-9]$/.test(port), '请使用合成预览端口')
-const out = join(root, '.local', 'desktop-qa', port)
+const runName = process.env.ZH_DESKTOP_QA_CASE || ''
+assert(!runName || /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/.test(runName), '验收名称无效')
+const out = join(root, '.local', 'desktop-qa', port, runName)
 const origin = 'http://localhost:' + port
 const boardFile = join(out, 'board.txt')
 const goal =
@@ -28,6 +30,7 @@ async function run() {
   const app = await launch({ exe: process.env.ZH_DESKTOP_EXE })
   try {
     const picker = await app.windowFor('zhiheng-app:')
+    await expect(picker.locator('#version')).toHaveText('v' + require('../package.json').version)
     await expect(picker.locator('#origin')).toHaveValue('http://localhost:8722')
     await picker.locator('#origin').fill(origin)
     await picker.screenshot({ path: join(out, 'connect.png'), scale: 'css' })

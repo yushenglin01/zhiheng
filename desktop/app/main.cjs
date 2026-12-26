@@ -55,6 +55,7 @@ let picker,
   quitting = false,
   checking = false
 let state = remembered(),
+  buildRevision = '',
   notice = '',
   restore = false
 
@@ -304,6 +305,7 @@ function installPicker() {
     return {
       ...state,
       version: app.getVersion(),
+      buildRevision,
       localConfig: existsSync(join(profile, 'local.json')),
       notice,
       restore: shouldRestore,
@@ -410,7 +412,7 @@ function menus() {
     { label: '隐藏窗口', accelerator: 'CmdOrCtrl+W', click: () => BrowserWindow.getFocusedWindow()?.hide() },
     quit,
   ]
-  if (mac) main.unshift({ label: '关于知衡', role: 'about' }, separator)
+  main.unshift({ label: '关于知衡', role: 'about' }, separator)
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       { label: mac ? '知衡' : '文件', submenu: main },
@@ -453,6 +455,10 @@ function menus() {
 
 async function launch() {
   readState()
+  const host = await runHost(resources, '--version').ready
+  if (host.version !== app.getVersion()) throw new Error('桌面程序与更新组件版本不一致')
+  buildRevision = host.buildRevision || ''
+  if (buildRevision) app.setAboutPanelOptions({ copyright: '构建提交 ' + buildRevision })
   installPicker()
   const image = nativeImage
     .createFromPath(mac ? join(resources, 'trayTemplate.png') : icon)

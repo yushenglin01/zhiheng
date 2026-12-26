@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"zhiheng/internal/config"
+	"zhiheng/internal/desktoprelease"
 	"zhiheng/internal/netpolicy"
 )
 
@@ -61,7 +61,7 @@ func (p layout) checkUpdate(ctx context.Context, c *http.Client, policy updatePo
 	if e != nil {
 		return "", e
 	}
-	current := versionParts(config.Version)
+	current := versionParts(desktoprelease.Version)
 	if v := versionParts(install.Version); slices.Compare(v, current) > 0 {
 		current = v
 	}

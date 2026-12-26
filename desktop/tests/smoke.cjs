@@ -42,7 +42,7 @@ async function main() {
     const instance = await launch({ ...options, args: ['--choose'] })
     try {
       const win = await instance.windowFor('zhiheng-app:')
-      await expect(win.locator('#version')).not.toBeEmpty()
+      await expect(win.locator('#version')).toHaveText('v' + require('../package.json').version)
       return [instance, win]
     } catch (err) {
       await instance.close()
@@ -52,6 +52,25 @@ async function main() {
   let app, page
   try {
     privateConnection(dir)
+    const previous = process.env.ZH_DESKTOP_PREVIOUS_EXE
+    if (previous) {
+      // Use a throwaway profile shared only by the two packaged versions.
+      app = await launch({ dir, exe: previous, args: ['--choose'] })
+      const old = await app.windowFor('zhiheng-app:')
+      await expect(old.locator('#version')).toHaveText(/^v\d+\.\d+\.\d+$/)
+      const from = await old.locator('#version').innerText()
+      assert.notEqual(from, 'v' + require('../package.json').version)
+      await old.locator('#origin').fill(a.url)
+      await old.locator('#page').selectOption('agents')
+      await old.locator('#auto').check()
+      await old.locator('#enter').click()
+      await expect((await app.windowFor(a.url + '/agents')).locator('h1')).toHaveText('隔离服务')
+      await app.close()
+      app = await launch(options)
+      await expect((await app.windowFor(a.url + '/agents')).locator('h1')).toHaveText('隔离服务')
+      await app.close()
+      console.log('PASS saved connection and page restored from', from, 'to', require('../package.json').version)
+    }
     ;[app, page] = await launchPicker()
     await expect(page.getByRole('heading')).toHaveText('连接工作台')
     assert.equal(await page.evaluate(() => typeof window.require), 'undefined')
@@ -71,6 +90,7 @@ async function main() {
     await expect(page.locator('#message')).toContainText('local.json', { timeout: 10000 })
     await page.getByText('已有服务', { exact: true }).click()
     await page.locator('#origin').fill(a.url)
+    await page.locator('#page').selectOption('teams')
     await page.locator('#enter').click()
     const work = await app.windowFor(a.url + '/teams')
     await expect(work.locator('h1')).toHaveText('隔离服务')

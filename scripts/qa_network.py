@@ -14,11 +14,10 @@ from dist_config import ROOT, distribution_compose
 from qa import ENV
 
 
-def main():
+def exercise(domain, san_type):
     if not __debug__:
         raise SystemExit("Run with assertions enabled")
     name = "zhiheng-network-" + secrets.token_hex(6)
-    domain = "reports.example.test"
     origin = "https://" + domain
     (ROOT / ".local").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ROOT / ".local") as tmp:
@@ -44,7 +43,7 @@ def main():
         cert = root / "ssl"
         cert.mkdir()
         run("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-            "-subj", "/CN=" + domain, "-addext", "subjectAltName=DNS:" + domain,
+            "-subj", "/CN=" + domain, "-addext", f"subjectAltName={san_type}:" + domain,
             "-keyout", "ssl/site-key.pem", "-out", "ssl/site-chain.pem")
         tls = ssl.create_default_context(cafile=str(cert / "site-chain.pem"))
         # Simulate the address seen at the edge without contacting any external host.
@@ -66,6 +65,7 @@ def main():
 
         def request(path, status, body=None, source=origin):
             conn = http.client.HTTPSConnection(domain, context=tls, timeout=12)
+            # The origin is used for TLS and Host only. Never dial the public IP.
             conn._create_connection = lambda *a, **kw: socket.create_connection(("127.0.0.1", port), 10)
             try:
                 conn.request("POST" if body else "GET", path, json.dumps(body) if body else None,
@@ -98,13 +98,18 @@ def main():
                     request("/api/login", 403, {"login": "admin"}, "https://other.example.test")
                     request("/api/login", 200, {"login": "admin", "password": settings["ZH_ADMIN_PASSWORD"]})
                     request("/api/tool-worker/claim", 404, {"test": True})
-                    print("PASS public HTTPS, login, cookies, origin and worker isolation", flush=True)
+                    print("PASS public HTTPS, login, cookies, origin and worker isolation", origin, flush=True)
                 else:
                     request("/", 403)
                     request("/api/info", 403)
-                    print("PASS same external client denied after switch to intranet", flush=True)
+                    print("PASS same external client denied after switch to intranet", origin, flush=True)
         finally:
             dc("--profile", "test", "down", "-v")
+
+
+def main():
+    exercise("reports.example.test", "DNS")
+    exercise("8.8.8.8", "IP")
 
 
 if __name__ == "__main__":

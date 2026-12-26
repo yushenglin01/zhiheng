@@ -467,6 +467,7 @@ export const english: Readonly<Record<string, string>> = {
   运行状态: 'System health',
   '每 30 秒更新一次': 'Updates every 30 seconds',
   '· 采集于 {0} · 平台 v{1}': '· Checked {0} · Platform v{1}',
+  '· 构建提交 {0}': '· Build commit {0}',
   刷新状态: 'Refresh status',
   '。下方为上次采集结果。': '. Showing the last check.',
   已就绪: 'Ready',

@@ -11,6 +11,10 @@
 
 ## Windows 与 macOS
 
+桌面端从 **1.4.1** 起支持已开启公网访问的 HTTPS 域名和 IP。客户端和平台独立编号，连接平台 1.4.0 时，客户端仍显示 1.4.1。首次使用公网入口前请确认服务端也已部署支持公网模式的构建。更换客户端时保留原用户目录，即可继续使用最近连接和上次选择的页面。
+
+在「关于知衡」或连接页版本号的悬停提示中查看客户端构建提交。管理员可在平台「运行状态」核对服务端构建提交。`+dirty` 表示构建时工作区还有未提交的更改。无 Git 记录的源码构建会省略提交号。
+
 1. 首次打开选择「已有服务」。输入组织提供的 HTTPS 根地址。公网连接请使用已开启[公网模式](public-network.md)的完整域名或公网 IP，证书必须受客户端信任。仅回环地址允许 HTTP，不接受路径、用户名、密码、查询串和片段。预填的 `http://localhost:8722` 只在运行[合成 GPT 预览](codex-demo.md)的同一台主机有效。
 2. 选择首页、团队协作、数字员工或智能问数。连接前检测 DNS、`/readyz` 和 `/api/info`，拒绝重定向、混合公网和私网的 DNS 结果及不符合知衡格式的响应。公网服务必须返回 `publicNetwork=true` 且 `demo=false`。页面只加载当前服务的资源，外站登录跳转和外部弹窗会被拦截。需要跨站身份认证时请使用组织维护的浏览器。
 3. 选择自动连接可在下次启动时直接打开上次页面。从应用菜单或托盘选择「切换连接」，也可按 `Cmd/Ctrl+Shift+K`。以 `--choose` 启动可跳过自动连接。最近记录保留八个服务，在列表中移除连接会清除该服务本机的登录状态及缓存。登录过的设备还可在服务端撤销会话。
@@ -41,15 +45,18 @@ make desktop-smoke
 安装包、ZIP 和 SHA-256 文件位于 `artifacts/desktop`。可通过 `ZH_ELECTRON_CACHE` 指定已预置官方 ZIP 的绝对目录，文件名与 Electron 官方分发一致，脚本会按锁定版本的摘要复核。打包只收录客户端程序、图标、依赖许可和当前目标架构的后端。默认使用 macOS 本机临时签名，未做 Apple 分发签名或公证，Windows 未使用发行方签名。组织分发前请使用自己的签名和公证流程，并对最终文件重新生成摘要和更新签名。请保留系统安全设置。
 
 - `node desktop/tests/smoke.cjs` 运行当前平台的成品，也可在后面传入可执行文件路径。临时回环服务验证连接、非法输入、跨站阻断、重启恢复、切换、登录隔离和记录清除。测试程序仅为此次运行传入临时调试端口和独立用户目录。
+- 验证升级时，将 `ZH_DESKTOP_PREVIOUS_EXE` 设为旧版的可执行文件绝对路径，再运行上述命令。测试先用旧版保存服务地址和「数字员工」页，再用当前版本打开同一临时目录，核对自动恢复结果。
 - `node desktop/tests/local.cjs` 需要 Docker 和项目 PostgreSQL 镜像。它启动真实的后端、临时 PostgreSQL 和模拟 Rill 健康接口，检查登录页和关闭后的端口。
 - [GPT 预览说明](codex-demo.md)包含从桌面端发起真实云端任务的可选步骤。常规测试不调用云端模型。
 
 ### Windows 与 macOS 更新
 
+发布新版时同步修改 `internal/desktoprelease/package.go` 的 `Version`、`desktop/package.json` 和锁文件根包的版本。构建脚本核对三处，启动时再比对桌面程序和更新组件。签发程序会拒绝原始构建文件名中与目标架构或当前桌面版本不符的安装包。请保留上一版安装包和摘要，使用新版本号发布变更。同版本或更低版本的清单不会触发下载。
+
 管理员在个人配置目录按下文[内网签名更新](#内网签名更新)格式放置 `updates.json`。默认不开启自动检查。`automatic` 为真时启动检查。也可以从托盘选择「检查更新」。以安装包完成组织签名后的最终文件为准，在受保护的签发机运行以下示例，第三个参数可换为 `darwin/amd64` 或 `windows/amd64`。
 
 ```sh
-go run ./cmd/desktopfeed /secure/signing-key.pem artifacts/desktop/Zhiheng-1.4.0-macOS-arm64.dmg darwin/arm64 > release.json
+go run ./cmd/desktopfeed /secure/signing-key.pem artifacts/desktop/Zhiheng-1.4.1-macOS-arm64.dmg darwin/arm64 > release.json
 ```
 
 按构建目标在内网 HTTPS 服务器发布 `/desktop/<目标>/release.json` 和 `/desktop/<目标>/<版本>/Zhiheng.dmg`。Windows 使用 `Zhiheng-Setup.exe`。签名前由发布员确认包内应用、平台架构和版本。客户端按目标、版本、长度和 SHA-256 验证签名，下载到专用目录，二次核对版本与文件后提示打开安装包。安装由用户在系统中确认。更新失败会保留当前程序。远程业务页面随服务端发布，客户端本身的升级需重新打包。

@@ -61,7 +61,7 @@ make preview
 
 在已准备好项目镜像、已用 ChatGPT 登录 Codex CLI 的开发机，可以单独启动[合成数据 GPT 预览](docs/codex-demo.md)。运行 `make codex-demo` 后，打开[协作团队](http://localhost:8722/teams)或[智能看板](http://localhost:8722/cards?tab=smart)。选择云端 GPT 会消耗当前账号额度。模型可按任务接收演示指令、字段资料、报表问题或汇总证据，请勿使用真实数据。
 
-[桌面客户端](docs/desktop.md)提供 Windows x64、macOS Apple 芯片、macOS Intel 安装包及 Linux amd64 入口。准备前端依赖后，在 Mac 执行 `make desktop-deps` 和 `make desktop-all`，产物在 `artifacts/desktop`。填写现有服务地址即可进入团队协作。
+[桌面客户端 1.4.1](docs/desktop.md)提供 Windows x64、macOS Apple 芯片、macOS Intel 安装包及 Linux amd64 入口。准备前端依赖后，在 Mac 执行 `make desktop-deps` 和 `make desktop-all`，产物在 `artifacts/desktop`。填写现有服务地址即可进入团队协作。已安装 1.4.0 的用户连接公网 HTTPS 平台前，请先升级客户端。
 
 ### 试用路线
 

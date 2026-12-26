@@ -1,6 +1,6 @@
 # 公网部署与切换
 
-服务器运行 Linux amd64、Docker Compose v2 和同机 Nginx。浏览器和新版桌面客户端共用一个 HTTPS 地址，可使用完整域名或公网 IP。每个安装的网络模式由运维在 `.env` 中设置，切换后重新运行启动脚本。网页显示当前状态，不能修改开关。
+服务器运行 Linux amd64、Docker Compose v2 和同机 Nginx。浏览器和 [1.4.1 及以上桌面客户端](desktop.md)共用一个 HTTPS 地址，可使用完整域名或公网 IP。每个安装的网络模式由运维在 `.env` 中设置，切换后重新运行启动脚本。网页显示当前状态，不能修改开关。
 
 | 配置 | 浏览器及桌面入口 | 平台主动连接 |
 | --- | --- | --- |
@@ -46,4 +46,4 @@ curl -fsS https://bi.example.com/api/info
 
 先关闭云安全组或入口的公网访问，保留内网管理通道。将 `ZH_NETWORK_MODE` 改回 `intranet`，核对内网 DNS、证书、`ZH_PUBLIC_URL` 和身份回调地址，再运行 `sh scripts/start.sh`。请勿只执行 `docker compose restart`，它不会重新读取容器环境。切换不会清空数据。公网服务将不可达，已送出的请求无法撤回。
 
-在开发机可用 `python3 scripts/qa_network.py` 复测两个模式。需要三个已构建的项目镜像、`nginx:stable-alpine`、OpenSSL 和可用的 `172.16.219.0/24` 子网。脚本只在回环端口上启动临时实例，使用测试证书和模拟外部来源，结束后清理本次创建的容器和卷。
+在开发机可用 `python3 scripts/qa_network.py` 分别用域名和 IP 证书复测两个模式。需要三个已构建的项目镜像、`nginx:stable-alpine`、OpenSSL 和可用的 `172.16.219.0/24` 子网。脚本只在回环端口上启动临时实例，使用测试证书和模拟外部来源，结束后清理本次创建的容器和卷。

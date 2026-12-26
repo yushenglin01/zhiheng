@@ -73,7 +73,7 @@ codex-demo-stop:
 	python3 scripts/codex-demo/demo.py stop --port $(CODEX_DEMO_PORT)
 desktop: ui
 	mkdir -p bin/linux_amd64
-	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags nomsgpack -trimpath -buildvcs=false -ldflags="-s -w" -o bin/linux_amd64/zhiheng-desktop ./cmd/desktop
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags nomsgpack -trimpath -buildvcs=auto -ldflags="-s -w" -o bin/linux_amd64/zhiheng-desktop ./cmd/desktop
 desktop-test: ui
 	python3 scripts/qa_desktop.py
 build: ui

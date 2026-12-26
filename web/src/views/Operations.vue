@@ -22,6 +22,7 @@ type Counts = {
 }
 type Status = {
   version: string
+  buildRevision?: string
   now: string
   engine: boolean
   worker: boolean
@@ -66,6 +67,7 @@ onBeforeUnmount(() => clearInterval(timer))
           {{ ui('每 30 秒更新一次') }}
           <span v-if="health">
             {{ ui('· 采集于 {0} · 平台 v{1}', dateTime(health.now), health.version) }}
+            <span v-if="health.buildRevision">{{ ui('· 构建提交 {0}', health.buildRevision) }}</span>
           </span>
         </p>
       </div>

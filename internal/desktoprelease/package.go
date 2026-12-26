@@ -6,6 +6,10 @@ import (
 	"io"
 )
 
+// Version identifies the client, installer and signed feed independently of
+// the server version reported by /api/info.
+const Version = "1.4.1"
+
 const MaxSize = 512 << 20
 
 // Installer is the fixed update path component, never a user-supplied filename.

@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"zhiheng/internal/config"
+	"zhiheng/internal/desktoprelease"
 )
 
 const icon = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" fill="none">
@@ -123,7 +123,7 @@ func replace(name string, b []byte, mode os.FileMode) error {
 	return os.Rename(f.Name(), name)
 }
 func (p layout) install(origin string, binary []byte) error {
-	return p.installVersion(origin, binary, config.Version)
+	return p.installVersion(origin, binary, desktoprelease.Version)
 }
 func (p layout) installVersion(origin string, binary []byte, version string) error {
 	if !validOrigin(origin) || len(binary) == 0 {

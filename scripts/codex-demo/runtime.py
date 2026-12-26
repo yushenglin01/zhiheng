@@ -68,6 +68,7 @@ class Preview:
         registered = json.loads((self.secrets / "services.json").read_text())
         if (
             not self.settings.items() <= config.items()
+            or config.get("ZH_NETWORK_MODE", "intranet") != "intranet"
             or registered.get("models", {}).get(ALIAS) != self.service()
         ):
             raise SystemExit("Refusing a different or non-demo deployment")

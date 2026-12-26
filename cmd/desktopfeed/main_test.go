@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"zhiheng/internal/config"
+	"zhiheng/internal/desktoprelease"
 )
 
 func TestSign(t *testing.T) {
@@ -33,6 +33,36 @@ func TestSign(t *testing.T) {
 	if sign(name, name, &out, &notice) == nil {
 		t.Fatal("accepted unrelated file")
 	}
+	t.Run("native", func(t *testing.T) {
+		const target = "darwin/arm64"
+		dmg := make([]byte, 1024)
+		copy(dmg[512:], "koly")
+		for _, tc := range []struct {
+			version, arch string
+			ok            bool
+		}{
+			{"1.4.0", "arm64", false},
+			{desktoprelease.Version, "x64", false},
+			{desktoprelease.Version, "arm64", true},
+		} {
+			file := filepath.Join(t.TempDir(), "Zhiheng-"+tc.version+"-macOS-"+tc.arch+".dmg")
+			if err := os.WriteFile(file, dmg, 0600); err != nil {
+				t.Fatal(err)
+			}
+			var manifest, details bytes.Buffer
+			err := signFor(name, file, target, &manifest, &details)
+			if !tc.ok {
+				if err == nil || manifest.Len() != 0 {
+					t.Fatalf("signed a mismatched installer %s", file)
+				}
+				continue
+			}
+			var m struct{ Version string }
+			if err != nil || json.Unmarshal(manifest.Bytes(), &m) != nil || m.Version != desktoprelease.Version {
+				t.Fatal("wrong desktop feed version", manifest.String(), err)
+			}
+		}
+	})
 	exe := os.Getenv("ZH_DESKTOP_SIGN_TEST")
 	if exe == "" {
 		return
@@ -44,7 +74,7 @@ func TestSign(t *testing.T) {
 		Version, SHA256, Signature string
 		Size                       int64
 	}
-	if json.Unmarshal(out.Bytes(), &m) != nil || m.Version != config.Version || !strings.Contains(notice.String(), base64.StdEncoding.EncodeToString(pub)) {
+	if json.Unmarshal(out.Bytes(), &m) != nil || m.Version != desktoprelease.Version || !strings.Contains(notice.String(), base64.StdEncoding.EncodeToString(pub)) {
 		t.Fatal("missing metadata")
 	}
 	sig, e := base64.StdEncoding.DecodeString(m.Signature)

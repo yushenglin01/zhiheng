@@ -21,7 +21,7 @@ function hostEnvironment(env) {
 function runHost(resources, action, argument, exited) {
   const service = action === 'serve'
   const binary = join(resources, process.platform === 'win32' ? 'zhiheng-host.exe' : 'zhiheng-host')
-  const child = spawn(binary, [action, argument], {
+  const child = spawn(binary, action === '--version' ? [action] : [action, argument], {
     cwd: resources,
     env: hostEnvironment(process.env),
     windowsHide: true,

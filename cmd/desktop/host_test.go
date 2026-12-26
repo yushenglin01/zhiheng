@@ -14,7 +14,17 @@ import (
 	"strings"
 	"testing"
 	"zhiheng/internal/config"
+	"zhiheng/internal/desktoprelease"
 )
+
+func TestDesktopVersion(t *testing.T) {
+	var out bytes.Buffer
+	var reply hostReply
+	err := hostCommand(t.Context(), []string{"--version"}, strings.NewReader(""), &out)
+	if err != nil || json.Unmarshal(out.Bytes(), &reply) != nil || reply.Version != desktoprelease.Version {
+		t.Fatal("unexpected desktop version", out.String(), err)
+	}
+}
 
 func TestPublicPlatformHandshake(t *testing.T) {
 	for _, tc := range []struct {
@@ -156,5 +166,14 @@ func TestNativeUpdates(t *testing.T) {
 	saved, err := os.ReadFile(reply.Path)
 	if err != nil || !bytes.Equal(saved, data) {
 		t.Fatal("package content", err)
+	}
+	for _, version := range []string{desktoprelease.Version, "1.4.0"} {
+		m.Version = version
+		m.Signature = base64.StdEncoding.EncodeToString(ed25519.Sign(key, m.messageFor(target)))
+		for _, action := range []string{"auto-check", "check-updates", version} {
+			if reply, err := run(action, nil); err != nil || reply != (hostReply{}) {
+				t.Fatalf("offered current or older version %s on %s: %+v, %v", version, action, reply, err)
+			}
+		}
 	}
 }

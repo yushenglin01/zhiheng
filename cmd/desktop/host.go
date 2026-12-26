@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"zhiheng/internal/config"
+	"zhiheng/internal/desktoprelease"
 	"zhiheng/internal/netpolicy"
 	"zhiheng/internal/runtimeapp"
 )
@@ -19,6 +20,7 @@ import (
 // The GUI consumes a bounded JSON handshake on stdout. Keep database
 // diagnostics and configuration values out of the UI and error messages.
 type hostReply struct {
+	BuildRevision string `json:"buildRevision,omitempty"`
 	PublicNetwork bool   `json:"publicNetwork,omitempty"`
 	Origin        string `json:"origin,omitempty"`
 	Version       string `json:"version,omitempty"`
@@ -28,7 +30,7 @@ type hostReply struct {
 func hostCommand(ctx context.Context, args []string, input io.Reader, output io.Writer) error {
 	enc := json.NewEncoder(output)
 	if len(args) == 1 && args[0] == "--version" {
-		return enc.Encode(hostReply{Version: config.Version})
+		return enc.Encode(hostReply{Version: desktoprelease.Version, BuildRevision: config.BuildRevision()})
 	}
 	if len(args) != 2 {
 		return errors.New("请使用知衡桌面客户端启动")

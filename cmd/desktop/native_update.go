@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"zhiheng/internal/config"
 	"zhiheng/internal/desktoprelease"
 	"zhiheng/internal/netpolicy"
 )
@@ -55,7 +54,7 @@ func (p layout) getInstaller(ctx context.Context, c *http.Client, policy updateP
 	if err != nil || !validDocument(raw, &m) || !m.verifyFor(policy.PublicKey, target, desktoprelease.MaxSize) {
 		return hostReply{}, invalidUpdate
 	}
-	if slices.Compare(versionParts(m.Version), versionParts(config.Version)) <= 0 {
+	if slices.Compare(versionParts(m.Version), versionParts(desktoprelease.Version)) <= 0 {
 		return hostReply{}, nil
 	}
 	if action == "check-updates" || action == "auto-check" {

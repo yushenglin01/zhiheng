@@ -17,7 +17,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"zhiheng/internal/config"
+	"zhiheng/internal/desktoprelease"
 )
 
 func browser() (string, error) {
@@ -62,7 +62,7 @@ func run() error {
 		return errors.New("请使用普通桌面用户运行")
 	}
 	if *version {
-		fmt.Println(config.Version)
+		fmt.Println(desktoprelease.Version)
 		return nil
 	}
 	if flag.NArg() != 0 || (*install != "" || *remove || *update || *checkUpdate) && flag.NFlag() != 1 {

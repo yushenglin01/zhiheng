@@ -83,7 +83,7 @@ async function pack(target) {
       '-tags',
       'nomsgpack',
       '-trimpath',
-      '-buildvcs=false',
+      '-buildvcs=auto',
       '-ldflags=-s -w',
       '-o',
       host,
@@ -182,8 +182,14 @@ async function main() {
   if (targets.some((t) => t.startsWith('darwin-')) && process.platform !== 'darwin')
     throw new Error('macOS 包须在 Mac 构建')
   if (!existsSync(join(root, 'internal/ui/assets/index.html'))) throw new Error('请先运行 make ui')
-  const go = readFileSync(join(root, 'internal/config/config.go'), 'utf8')
-  if (!go.includes('const Version = "' + meta.version + '"')) throw new Error('桌面版本与平台版本不一致')
+  const go = readFileSync(join(root, 'internal/desktoprelease/package.go'), 'utf8')
+  const lock = require('../package-lock.json')
+  if (
+    !go.split(/\r?\n/).includes('const Version = "' + meta.version + '"') ||
+    lock.version !== meta.version ||
+    lock.packages[''].version !== meta.version
+  )
+    throw new Error('桌面安装包、锁文件与更新程序的版本不一致')
   mkdirSync(output, { recursive: true })
   createIcons()
   for (const target of targets) await pack(target)

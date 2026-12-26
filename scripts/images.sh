@@ -23,7 +23,12 @@ if [ "${2:-}" = app ]; then
 else
  scripts/build.sh "$arch"
 fi
-docker buildx build --platform "linux/$arch" --load --provenance=false -f deploy/App.Dockerfile -t "zhiheng-platform:1.4.0-$arch" .
+# Keep the offline platform binary reproducible from source.zip without .git.
+revision=
+if [ -e .git ] && revision=$(git rev-parse --verify HEAD 2>/dev/null); then
+  if [ -n "$(git status --porcelain)" ]; then revision="$revision+dirty"; fi
+fi
+docker buildx build --platform "linux/$arch" --load --provenance=false --build-arg "ZH_IMAGE_REVISION=$revision" -f deploy/App.Dockerfile -t "zhiheng-platform:1.4.0-$arch" .
 if [ "${2:-}" != app ];then
  docker buildx build --platform "linux/$arch" --load --provenance=false -f deploy/Rill.Dockerfile -t "zhiheng-runtime:0.93.7-$arch" .
 fi

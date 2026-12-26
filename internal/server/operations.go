@@ -49,7 +49,7 @@ func (a *App) operations(r *request) (any, error) {
 	tick := a.lastTick.Load()
 	online := a.running.Load() && tick > 0 && time.Now().Unix()-tick <= 150
 	ready := engine && online && a.ready.Load() && a.catalogReady(ctx)
-	return obj{"version": config.Version, "now": time.Now(), "engine": engine, "worker": online, "ready": ready,
+	return obj{"version": config.Version, "buildRevision": config.BuildRevision(), "now": time.Now(), "engine": engine, "worker": online, "ready": ready,
 		"lastTick": tick, "inFlight": len(a.querySlots), "slots": cap(a.querySlots), "waiting": len(a.queryQueue),
 		"counts": c, "incidents": incidents}, nil
 }

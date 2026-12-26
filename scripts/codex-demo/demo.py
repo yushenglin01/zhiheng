@@ -105,9 +105,14 @@ def initialize(p):
         )
         (p.path / "compose.yaml").write_text(compose(p))
     p.check()
-    if any(p.path.glob("*override.y*ml")) or (
-        p.path / "compose.yaml"
-    ).read_text() != compose(p):
+    expected = compose(p)
+    # The original loopback-only preview predates the network-mode setting.
+    # Compare both generated templates exactly, leaving the saved file intact.
+    previous = expected.replace(
+        "      ZH_NETWORK_MODE: ${ZH_NETWORK_MODE:-intranet}\n", "", 1
+    )
+    saved = (p.path / "compose.yaml").read_text()
+    if any(p.path.glob("*override.y*ml")) or saved not in (expected, previous):
         raise SystemExit("The isolated demo configuration was changed")
 
 
@@ -123,7 +128,7 @@ def build(p):
                 "-tags",
                 "nomsgpack",
                 "-trimpath",
-                "-buildvcs=false",
+                "-buildvcs=auto",
                 "-ldflags=-s -w",
                 "-o",
                 str(dest),

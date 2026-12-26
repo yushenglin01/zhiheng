@@ -105,6 +105,7 @@ form.addEventListener('submit', async (event) => {
 async function setup() {
   const data = await window.desktop.state()
   el('version').textContent = 'v' + data.version
+  if (data.buildRevision) el('version').title = '构建提交 ' + data.buildRevision
   el('config').textContent = data.localConfig ? '已找到本机配置' : '请添加本机配置'
   form.elements.mode.value = data.last?.mode || 'remote'
   el('origin').value = data.last?.origin || data.history[0] || data.defaultOrigin
