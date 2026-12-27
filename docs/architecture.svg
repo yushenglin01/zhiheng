@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 760 474" width="760" height="474" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <!-- README 使用按此图尺寸的 3 倍导出的同名 PNG。 -->
+  <title id="title">知衡技术架构</title>
+  <desc id="desc">浏览器和桌面客户端访问知衡应用。应用从只读业务库或 CSV 导入数据，可调用大模型规划和解读报表。应用在 Docker Compose 内读写 PostgreSQL，通过 Rill Runtime 和 DuckDB 按权限计算指标。</desc>
+  <defs>
+    <linearGradient id="service" x2="1" y2=".3">
+      <stop stop-color="#3c40b9"/>
+      <stop offset="1" stop-color="#5053d5"/>
+    </linearGradient>
+    <path id="tip" d="M-6 -7 0 0 6 -7" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <style>
+      text { font-family: "Helvetica Neue", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill: #182b49; }
+      .node { fill: #fff; stroke: #c7d2e3; stroke-width: 1.5; }
+      .head { font-size: 22px; font-weight: 600; }
+      .flow { font-size: 20px; font-weight: 500; fill: #3b4e67; }
+      .code { font-family: Menlo, Consolas, monospace; font-size: 17px; font-weight: 600; text-anchor: middle; fill: #455875; }
+      .note { font-size: 20px; fill: #3b4e67; }
+      .white { fill: #fff; }
+      .teal { fill: #08776f; }
+      .icon { fill: none; stroke: #4351bc; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+      .edge { stroke: #687d9e; stroke-width: 2.3; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="760" height="474" rx="18" fill="#fff"/>
+  <rect x="6" y="146" width="748" height="322" rx="19" fill="#f3f6fe" stroke="#adbfe2" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="380" y="455" text-anchor="middle" class="flow">Docker Compose · Linux amd64</text>
+
+  <g>
+    <rect x="20" y="14" width="224" height="68" rx="12" class="node"/>
+    <g class="icon" transform="translate(36 31)">
+      <rect x="0" y="1" width="36" height="25" rx="3"/>
+      <path d="M18 26v6m-8 0h16M0 9h36M6 5h1m4 0h1"/>
+    </g>
+    <text x="82" y="55" font-size="21" font-weight="600">浏览器 / 桌面端</text>
+
+    <rect x="268" y="14" width="224" height="68" rx="12" class="node"/>
+    <g class="icon" transform="translate(292 31)">
+      <rect width="34" height="32" rx="3"/>
+      <path d="M0 10h34M0 21h34M12 10v22"/>
+    </g>
+    <text x="341" y="55" font-size="21" font-weight="600">业务库 / CSV</text>
+
+    <rect x="516" y="14" width="224" height="68" rx="12" fill="#f0fbf9" stroke="#56a79e" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <g class="icon" transform="translate(541 29)" style="stroke:#08776f">
+      <path d="M15 6Q17 19 29 21Q17 23 15 36Q13 23 1 21Q13 19 15 6ZM30 1v10m-5-5h10"/>
+    </g>
+    <text x="588" y="55" class="head teal">大模型</text>
+    <rect x="665" y="33" width="54" height="30" rx="8" fill="#d3f1ec"/>
+    <text x="692" y="54" text-anchor="middle" class="teal" font-size="18" font-weight="600">可选</text>
+  </g>
+
+  <g class="edge">
+    <path d="M132 88v66M380 82v72"/>
+    <use xlink:href="#tip" transform="translate(132 87) rotate(180)"/>
+    <use xlink:href="#tip" transform="translate(132 155)"/>
+    <use xlink:href="#tip" transform="translate(380 155)"/>
+    <g stroke="#16877c">
+      <path d="M628 88v66" stroke-dasharray="5 4"/>
+      <use xlink:href="#tip" transform="translate(628 87) rotate(180)"/>
+      <use xlink:href="#tip" transform="translate(628 155)"/>
+    </g>
+  </g>
+  <g>
+    <text x="145" y="122" class="flow">页面与 API</text>
+    <text x="393" y="122" class="flow">只读接入</text>
+    <text x="641" y="122" class="flow teal">规划与解读</text>
+  </g>
+
+  <rect x="20" y="160" width="720" height="104" rx="13" fill="url(#service)"/>
+  <g transform="translate(46 184)">
+    <rect width="56" height="56" fill="#fff" rx="13"/>
+    <g transform="translate(8 8)">
+      <path d="M2 12 9 3h28l-7 9H2Z" fill="#5154e6"/>
+      <path d="m14 15 11-1h7L15 37H3l16-22Z" fill="#4444cb"/>
+      <path d="m10 28 12-16h8L18 28Z" fill="#8387ff"/>
+      <path d="M3 37l7-9h28l-7 9H3Z" fill="#5559ec"/>
+      <circle cx="33" cy="20" r="4" fill="#25b9b1"/>
+    </g>
+  </g>
+  <text class="white" x="120" y="220" font-size="26" font-weight="600">知衡应用</text>
+  <rect x="237" y="197" width="55" height="30" rx="7" fill="#fff" fill-opacity=".17"/>
+  <text class="code white" x="264.5" y="217">app</text>
+  <path d="M316 183v58" stroke="#fff" stroke-opacity=".4" stroke-width="1.5"/>
+  <text x="340" y="206" class="white" font-size="22" font-weight="600">Vue 3 · Go / Gin · Casbin</text>
+  <text x="340" y="237" class="white" font-size="20">权限校验 · 指标发布 · 跨库汇总 · 任务调度</text>
+
+  <g class="edge">
+    <path d="M195 270v62M565 270v62"/>
+    <use xlink:href="#tip" transform="translate(195 269) rotate(180)"/>
+    <use xlink:href="#tip" transform="translate(195 333)"/>
+    <use xlink:href="#tip" transform="translate(565 269) rotate(180)"/>
+    <use xlink:href="#tip" transform="translate(565 333)"/>
+  </g>
+  <text x="208" y="307" class="flow">数据读写</text>
+  <text x="578" y="307" class="flow">授权查询</text>
+
+  <rect x="20" y="338" width="350" height="88" rx="12" class="node"/>
+  <g class="icon" transform="translate(46 361)">
+    <ellipse cx="20" cy="7" rx="18" ry="6.5"/>
+    <path d="M2 7v28c0 9 36 9 36 0V7M2 21c0 9 36 9 36 0"/>
+  </g>
+  <text x="106" y="377" class="head">PostgreSQL</text>
+  <rect x="304" y="354" width="45" height="28" rx="7" fill="#edf1fa"/>
+  <text x="326.5" y="374" class="code">db</text>
+  <text x="106" y="407" class="note">数据快照、权限与任务</text>
+
+  <rect x="390" y="338" width="350" height="88" rx="12" class="node"/>
+  <g class="icon" transform="translate(416 362)">
+    <path d="M1 1v38h40M10 29V18h5v11zM22 29V10h5v19zM34 29V2h5v27z"/>
+  </g>
+  <text x="476" y="377" class="head">Rill Runtime</text>
+  <rect x="659" y="354" width="61" height="28" rx="7" fill="#edf1fa"/>
+  <text x="689.5" y="374" class="code">rill</text>
+  <text x="476" y="407" class="note">DuckDB 指标计算</text>
+</svg>

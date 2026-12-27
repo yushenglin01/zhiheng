@@ -15,6 +15,8 @@
 
 服务端默认运行在内网，通过 Docker Compose 在单台 Linux amd64 主机上部署应用、数据库和分析引擎三个容器。浏览器和桌面客户端共用同一套接口。
 
+![知衡技术架构图。客户端和业务数据源接入 Go 应用，应用读写 PostgreSQL，通过 Rill 和 DuckDB 计算指标，并可调用大模型。](docs/architecture.png)
+
 | 组件 | 技术栈 | 职责 |
 | --- | --- | --- |
 | 前端 | Vue 3、TypeScript、Pinia、Vite | 提供报表、看板和协作界面，构建后嵌入 Go 应用 |
