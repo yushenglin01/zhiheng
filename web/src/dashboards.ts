@@ -59,7 +59,14 @@ export interface Check {
   direct: number
   hidden?: boolean
 }
+export interface SourceDelay {
+  name: string
+  to: string
+  hours: number
+  blocked?: boolean
+}
 export interface Rendered {
+  delays?: SourceDelay[]
   plan: DashboardPlan
   sources: (SourceRef &
     Pick<Source, 'name' | 'kind' | 'from' | 'to' | 'asOf'> & { fields?: Record<string, string> })[]
@@ -110,6 +117,12 @@ export function normalize(input: DashboardPlan): DashboardPlan {
   p.filterBy ??= ''
   p.filterValue ??= ''
   return p
+}
+// A common end date can lag another publication without violating any SLA.
+export function limitingSources(sources: Pick<DashboardSource, 'name' | 'to' | 'lookup'>[], end: string) {
+  const facts = sources.filter((s) => !s.lookup)
+  if (!facts.some((s) => s.to > end)) return []
+  return facts.filter((s) => s.to === end).map((s) => s.name)
 }
 export function range(selected: DashboardSource[]) {
   const sources = selected.filter((s) => !s.lookup)

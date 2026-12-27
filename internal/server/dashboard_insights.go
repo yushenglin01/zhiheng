@@ -15,6 +15,27 @@ import (
 	"zhiheng/internal/office"
 )
 
+// Interactive analysis shares one budget across admission, SQL, Rill, any
+// history/drilldown and the model. Leave time for the 75s browser deadline.
+const analysisTimeout = 68 * time.Second
+
+func interactiveAnalysis(f endpoint) endpoint {
+	return func(r *request) (any, error) {
+		ctx, cancel := context.WithTimeout(r.Ctx(), analysisTimeout)
+		defer cancel()
+		original := r.Request
+		defer func() { r.Request = original }()
+		r.Request = original.WithContext(ctx)
+		scoped := *r
+		scoped.DB = r.DB.WithContext(ctx)
+		out, err := f(&scoped)
+		if err != nil && ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return out, err
+	}
+}
+
 type analysisRequest struct {
 	Generation int64            `json:"generation"`
 	Sources    []analytics.Ref  `json:"sources"`
@@ -24,9 +45,24 @@ type analysisView struct {
 	User      core.Actor
 	Plan      analytics.Plan
 	Sources   []analytics.Source
+	Rolling   bool
 	GroupKeys []string
 }
+
+// Aggregate current, comparison and history work. Do not include source
+// names, row counts, model identifiers or business values in the header.
+type analysisTiming struct {
+	queue, fetch, merge, model time.Duration
+}
+
+func (m analysisTiming) header() string {
+	ms := func(d time.Duration) float64 { return float64(d) / float64(time.Millisecond) }
+	return fmt.Sprintf("queue;dur=%.2f, fetch;dur=%.2f, merge;dur=%.2f, model;dur=%.2f",
+		ms(m.queue), ms(m.fetch), ms(m.merge), ms(m.model))
+}
+
 type analysisReport struct {
+	timing        analysisTiming
 	Insight       analytics.Insight `json:"insight"`
 	Sources       []analytics.Ref   `json:"sources"`
 	AsOf          time.Time         `json:"asOf"`
@@ -98,7 +134,7 @@ func prepareAnalysis(db *gorm.DB, principal core.Actor, id int64, req analysisRe
 	if _, err = req.Policy.Validate(b.Output); err != nil {
 		return out, err
 	}
-	return analysisView{User: u, Plan: p, Sources: ss, GroupKeys: groupKeys(b)}, nil
+	return analysisView{User: u, Rolling: row.Rolling, Plan: p, Sources: ss, GroupKeys: groupKeys(b)}, nil
 }
 
 // Only a visible dimension present on all fact sources can be pushed
@@ -143,7 +179,7 @@ func historyPlan(p analytics.Plan, first string) (analytics.Plan, bool) {
 func (a *App) inspectPlan(ctx context.Context, db *gorm.DB, v analysisView, policy analytics.Policy) (analysisReport, error) {
 	var out analysisReport
 	p := v.Plan
-	data, err := a.evaluatePlan(ctx, db, v.User, v.User, p)
+	data, err := a.evaluateViews(ctx, db, v.User, v.User, p, false, &out.timing)
 	if err != nil {
 		return out, err
 	}
@@ -152,7 +188,7 @@ func (a *App) inspectPlan(ctx context.Context, db *gorm.DB, v analysisView, poli
 	incomplete := func(c analytics.Proof) bool { return !c.Full }
 	missed := false
 	if h, ok := historyPlan(p, first); ok && !slices.ContainsFunc(data.Checks, incomplete) {
-		d, e := a.evaluatePlan(ctx, db, v.User, v.User, h)
+		d, e := a.evaluateViews(ctx, db, v.User, v.User, h, true, &out.timing)
 		if e != nil {
 			code, _ := core.Public(e)
 			if code != 409 && code != 400 {
@@ -173,7 +209,7 @@ func (a *App) inspectPlan(ctx context.Context, db *gorm.DB, v analysisView, poli
 	if missed {
 		i.Notes = append(i.Notes, "更早的日期无法完整核对，仅使用看板及可用前期的日值")
 	}
-	out = analysisReport{Insight: i, Sources: p.Sources, AsOf: r.AsOf}
+	out.Insight, out.Sources, out.AsOf = i, p.Sources, r.AsOf
 	return out, freshDashboard(db, v.User, data.Sources)
 }
 
@@ -213,6 +249,7 @@ func (a *App) analyzeDashboard(r *request) (any, error) {
 		}
 	}
 	out, e := a.inspectPlan(r.Ctx(), r.DB, v, req.Policy)
+	defer func() { r.Header("Server-Timing", out.timing.header()) }()
 	if e != nil {
 		return nil, e
 	}
@@ -227,9 +264,7 @@ func (a *App) analyzeDashboard(r *request) (any, error) {
 			out.ReviewChanged = true
 			return out, r.Audit(r.DB, "dashboard.explain.preview", fmt.Sprintf("#%d v%d", r.ID(), req.Generation))
 		}
-		ctx, stop := context.WithTimeout(r.Ctx(), 44*time.Second)
-		defer stop()
-		brief, err := agent.Interpret(ctx, session, out.Insight)
+		brief, err := out.interpret(r.Ctx(), session)
 		if err != nil {
 			return nil, err
 		}
@@ -240,6 +275,15 @@ func (a *App) analyzeDashboard(r *request) (any, error) {
 		return nil, e
 	}
 	return out, r.Audit(r.DB, action, fmt.Sprintf("#%d v%d %s", r.ID(), req.Generation, name))
+}
+
+func (out *analysisReport) interpret(parent context.Context, model agent.ChatProvider) (agent.Briefing, error) {
+	ctx, cancel := context.WithTimeout(parent, 44*time.Second)
+	defer cancel()
+	start := time.Now()
+	brief, err := agent.Interpret(ctx, model, out.Insight)
+	out.timing.model = time.Since(start)
+	return brief, err
 }
 
 func (a *App) exportAnalysis(r *request) (any, error) {

@@ -1,4 +1,23 @@
 export const insightEnglish: Readonly<Record<string, string>> = {
+  数据延迟: 'Delayed data',
+  '决定共同截止日的来源为 {0}': 'Sources setting the common end date: {0}',
+  暂停新派单: 'New assignments paused',
+  '数据截至 {0}': 'Data through {0}',
+  '当前看板截至 {0}': 'Current dashboard through {0}',
+  '{0} 截至 {1}，业务日已结束 {2} 小时': '{0} through {1}, {2} hours since the business day ended',
+  本次因数据延迟未派单: 'No assignment for this check because data was delayed',
+  数据时效: 'Data freshness',
+  已保存时效设置: 'Freshness settings saved',
+  保存时效设置: 'Save freshness settings',
+  '延迟提醒（小时）': 'Warn after (hours)',
+  '暂停新派单（小时）': 'Pause new assignments after (hours)',
+  '最近读取成功 {0}': 'Last successful read {0}',
+  '从最新业务日结束时（北京时间次日零点）开始计时。仅用于滚动看板的业务表，不影响固定区间和已有任务。':
+    'Hours since the latest business day ended at midnight in Beijing. Applies to fact tables on rolling dashboards. Fixed dates and existing tasks are unaffected.',
+  '填 0 关闭相应功能。开启暂停派单时，须先设置提醒，暂停时间不能早于提醒。':
+    'Use 0 to disable a threshold. To pause assignments, set a warning first and choose a pause threshold at or after it.',
+  '请核对时效阈值，暂停派单时间不能早于提醒时间':
+    'Check freshness thresholds. Pausing cannot precede the warning.',
   查看经营摘要: 'View summary',
   核对分组: 'Review group',
   选择待核对的分组: 'Select a group to review',

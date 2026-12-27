@@ -18,13 +18,15 @@ type Ref struct {
 }
 type Source struct {
 	Ref
-	Name   string            `json:"name"`
-	Kind   string            `json:"kind"`
-	From   string            `json:"from"`
-	To     string            `json:"to"`
-	AsOf   time.Time         `json:"asOf"`
-	Spec   core.Spec         `json:"-"`
-	Fields map[string]string `json:"fields,omitempty"`
+	Name      string            `json:"name"`
+	Kind      string            `json:"kind"`
+	From      string            `json:"from"`
+	To        string            `json:"to"`
+	AsOf      time.Time         `json:"asOf"`
+	Spec      core.Spec         `json:"-"`
+	Fields    map[string]string `json:"fields,omitempty"`
+	WarnHours int               `json:"-"`
+	StopHours int               `json:"-"`
 }
 type Rename struct {
 	Source int    `json:"source"` // one based within this definition

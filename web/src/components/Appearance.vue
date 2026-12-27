@@ -1,13 +1,23 @@
 <script setup lang="ts">
 import { Monitor, Moon, Sun, Languages } from '@lucide/vue'
-import { language, theme, setLanguage, setTheme, type Language, type Theme } from '../appearance'
+import {
+  language,
+  languageError,
+  theme,
+  setLanguage,
+  setTheme,
+  type Language,
+  type Theme,
+} from '../appearance'
 const themes = [
   { value: 'light', zh: '浅色', en: 'Light', icon: Sun },
   { value: 'dark', zh: '深色', en: 'Dark', icon: Moon },
   { value: 'system', zh: '跟随系统', en: 'System', icon: Monitor },
 ] as const
-function changeLanguage(e: Event) {
-  setLanguage((e.target as HTMLSelectElement).value as Language)
+async function changeLanguage(e: Event) {
+  const select = e.target as HTMLSelectElement
+  await setLanguage(select.value as Language)
+  select.value = language.value
 }
 function choose(mode: Theme) {
   setTheme(mode)
@@ -26,6 +36,7 @@ function choose(mode: Theme) {
         <option value="en">English</option>
       </select>
     </label>
+    <small class="bad" role="alert" v-if="languageError">英文资源加载失败，请保存工作后刷新页面。</small>
     <div class="choices" role="group" :aria-label="language === 'en' ? 'Theme' : '主题'">
       <button
         v-for="t in themes"

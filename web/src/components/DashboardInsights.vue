@@ -61,11 +61,16 @@ async function refresh() {
     rules.value = items.filter((m) => m.dashboardId === props.entry.id)
     ws.setAttention(items.filter(needsAttention).length)
     ruleError.value = ''
-    if (rules.value.some((r) => r.enabled)) {
-      const checking = rules.value.some((r) => r.enabled && (r.pending || r.running) && !r.lastError)
+    if (!document.hidden && rules.value.some((r) => r.enabled)) {
+      const checking = rules.value.some(
+        (r) =>
+          r.enabled &&
+          !r.lastError &&
+          (r.running || (r.pending && (!r.nextRunAt || Date.parse(r.nextRunAt) <= Date.now()))),
+      )
       timer = window.setTimeout(
         () => {
-          if (alive) void refresh()
+          if (alive && !document.hidden) void refresh()
         },
         checking ? 3500 : 30000,
       )
@@ -144,12 +149,19 @@ async function download() {
     progress.value = ''
   }
 }
+function visibilityChanged() {
+  window.clearTimeout(timer)
+  if (alive && !document.hidden) void refresh()
+}
 onMounted(async () => {
   progress.value = ui('正在读取规则…')
   await refresh()
-  if (alive) choose(firstMetric(props.metrics, rules.value, props.initial))
+  if (!alive) return
+  document.addEventListener('visibilitychange', visibilityChanged)
+  choose(firstMetric(props.metrics, rules.value, props.initial))
 })
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', visibilityChanged)
   alive = false
   epoch++
   refreshID++

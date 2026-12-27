@@ -74,6 +74,9 @@ export interface Source {
   revision: number
   currentId: number
   refreshMinutes: number
+  lastReadAt?: string | null
+  warnHours?: number
+  stopHours?: number
   updatedAt: string
   spec: Spec
   from: string

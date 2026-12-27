@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SourceDelays from './SourceDelays.vue'
 import { computed, ref, watch } from 'vue'
 import { ArrowUpRight, CircleCheck, Clock3, Pause, Play, RefreshCw, Trash2 } from '@lucide/vue'
 import { useWorkspace } from '../stores/workspace'
@@ -162,6 +163,10 @@ async function act(action: Control) {
         <Clock3 />
         {{ rule.schedule ? ui('每日 {0} 北京时间', rule.schedule) : ui('来源更新后') }}
       </small>
+      <small v-if="latest?.to || rule.dataTo">{{ ui('数据截至 {0}', latest?.to || rule.dataTo) }}</small>
+      <small v-if="latest?.to && rule.dataTo && latest.to !== rule.dataTo">
+        {{ ui('当前看板截至 {0}', rule.dataTo) }}
+      </small>
       <small v-if="rule.lastRunAt">{{ ui('最近检查') }} {{ dateTime(rule.lastRunAt) }}</small>
       <small v-if="rule.assigneeId">{{ ui('负责人') }} · {{ ws.person(rule.assigneeId) }}</small>
       <small v-else>{{ ui('仅提醒我') }}</small>
@@ -179,6 +184,8 @@ async function act(action: Control) {
         {{ waiting ? ui('正在取数…') : ui('查看经营摘要') }}
       </button>
     </div>
+    <SourceDelays :items="rule.delays" />
+    <small v-if="latest?.dispatch === 'delayed'">{{ ui('本次因数据延迟未派单') }}</small>
     <div v-if="summary?.facts.length" class="brief stack tight">
       <b class="break">{{ summary.scope }} · {{ summary.facts[0].text }}</b>
       <p v-for="f in summary.facts.slice(1)" :key="f.id" class="break">{{ f.text }}</p>
@@ -197,6 +204,7 @@ async function act(action: Control) {
           {{ h.dispatch === 'linked' ? ui('沿用任务 #{0}', h.taskId) : ui('任务 #{0}', h.taskId) }} ·
           {{ stages[h.stage] }}
         </button>
+        <span v-if="h.dispatch === 'delayed'">{{ ui('本次因数据延迟未派单') }}</span>
         <span v-if="h.dispatch === 'outside'">{{ ui('负责人范围未触发，未派单') }}</span>
       </div>
     </details>

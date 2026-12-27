@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SourceDelays from './SourceDelays.vue'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -26,6 +27,7 @@ import {
   dashboards,
   common,
   checkedLinks,
+  limitingSources,
   normalize,
   manual,
   example,
@@ -55,6 +57,7 @@ const choice = ref<Clarification>()
 const answers = ref<Answers>({})
 const active = ref<DashboardPlan>()
 const out = ref<Rendered>()
+const limiting = computed(() => (out.value ? limitingSources(out.value.sources, out.value.plan.to) : []))
 const editing = ref(false)
 const designer = ref(false)
 const saving = ref(false)
@@ -529,6 +532,13 @@ async function download() {
           {{ ui('经营分析') }}
         </button>
         <small v-if="dirty">{{ ui('保存调整后可分析') }}</small>
+      </div>
+      <div v-if="saved?.rolling && !dirty" class="stack tight">
+        <small class="break">
+          {{ ui('数据截至 {0}', out.plan.to) }}
+          <span v-if="limiting.length">· {{ ui('决定共同截止日的来源为 {0}', limiting.join(' / ')) }}</span>
+        </small>
+        <SourceDelays :items="out.delays" />
       </div>
       <DashboardInsights
         v-if="analysis && saved"

@@ -1,6 +1,6 @@
 SHELL := /bin/sh
 .DEFAULT_GOAL := help
-.PHONY: desktop-deps desktop-app desktop-all desktop-smoke codex-demo codex-demo-stop verify-dev office-test qa-check content-test desktop desktop-test extension-test developer-test workspace-test plan-test goal-test trigger-test team-test program-test database-test wiki-test thread-test library-test help deps ui fmt lint test build images release qa acceptance browser qa-stop questions load-test contracts restore-test smoke-release verify-source access-test upgrade-test ai-test studio-test flow-test knowledge-test preview preview-stop
+.PHONY: analytics-test migration-test desktop-deps desktop-app desktop-all desktop-smoke codex-demo codex-demo-stop verify-dev office-test qa-check content-test desktop desktop-test extension-test developer-test workspace-test plan-test goal-test trigger-test team-test program-test database-test wiki-test thread-test library-test help deps ui fmt lint test build images release qa acceptance browser qa-stop questions load-test contracts restore-test smoke-release verify-source access-test upgrade-test ai-test studio-test flow-test knowledge-test preview preview-stop
 help:
 	@printf '%s\n' 'make deps     Download pinned development dependencies' \
 	 'make test     Go vet/race, ESLint, typecheck and UI tests' \
@@ -28,6 +28,8 @@ help:
 	 'make program-test team-test trigger-test goal-test plan-test  Orchestration tests' \
 	 'make workspace-test developer-test  Tenant, personal token and API isolation' \
 	 'make extension-test  Sandbox, signed messages and embedded browser grants' \
+	 'make analytics-test  Verify history, data freshness and follow-up with real Rill' \
+	 'make migration-test  Migrate isolated historical schemas and restart the app' \
 	 'make database-test  Real MySQL, MariaDB and ClickHouse in a temporary stack' \
 	 'make content-test  Editorial review, scheduling, access and version checks' \
 	 'make upgrade-test  Upgrade and recover disposable 1.0 to 1.3 databases' \
@@ -111,6 +113,8 @@ qa-check:
 	$(MAKE) developer-test
 	$(MAKE) extension-test
 	$(MAKE) database-test
+	$(MAKE) analytics-test
+	$(MAKE) migration-test
 	$(MAKE) desktop-test
 	$(MAKE) content-test
 	$(MAKE) browser
@@ -153,6 +157,10 @@ team-test:
 	ZH_QA_ARCH=amd64 python3 -u scripts/qa_teams.py
 program-test:
 	ZH_QA_ARCH=amd64 python3 -u scripts/qa_program.py
+analytics-test:
+	ZH_QA_ARCH=amd64 python3 -u scripts/qa_analytics.py
+migration-test:
+	ZH_QA_ARCH=amd64 python3 -u scripts/qa_migration_history.py
 database-test:
 	ZH_QA_ARCH=amd64 python3 -u scripts/qa_databases.py
 wiki-test:

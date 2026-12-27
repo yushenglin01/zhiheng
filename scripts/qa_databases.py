@@ -1,11 +1,12 @@
 """Rill roundtrip against isolated MySQL, MariaDB, ClickHouse instances.
 Uses local test-engine images only, does not distribute them or open database ports.
 """
+import datetime
 import json
 import os
 import secrets
 import shutil
-from acceptance import Client, YDAY, approx, passed, plan, release, spec
+from acceptance import Client, TODAY, YDAY, approx, passed, plan, release, spec
 from qa import ROOT, INSTANCES, dc, directory, install, project, settings, wait_ready
 
 if not __debug__ or os.environ.get("ZH_QA_ARCH")!="amd64":
@@ -95,8 +96,12 @@ def test(admin,member,engine):
     def revision():
         return admin.call(path)["source"]["revision"]
     admin.call(path+"/schedule",{"revision":revision(),"minutes":15},"PUT")
-    run(f"INSERT INTO reports.daily VALUES ('{YDAY}','华东运营','南京',1.1001,1);")
-    release(admin,admin.call(path+"/refresh",{"revision":revision()}))
+    # Preserve the existing one-day checks and provide four weeks of
+    # matching business keys for cross-engine historical comparison.
+    rows = [f"('{YDAY}','华东运营','南京',1.1001,1)"]
+    rows.extend(f"('{TODAY - datetime.timedelta(days=i)}','华东运营','南京',20,2)" for i in range(2, 29))
+    run("INSERT INTO reports.daily VALUES " + ",".join(rows) + ";")
+    version = release(admin,admin.call(path+"/refresh",{"revision":revision()}))
     approx(admin.call("/query",q)["total"]["sales"],303.2236)
     admin.call(path+"/schedule",{"revision":revision(),"minutes":0},"PUT")
     admin.call("/connections/"+str(saved["id"]),{"revision":1,"active":False},"PUT")
@@ -104,6 +109,27 @@ def test(admin,member,engine):
     approx(member.call("/query",q)["total"]["sales"],102.2235)
     passed(engine+" 真实只读连接、拒绝高权限、精度、Rill 部门权限、发布、刷新与停用")
     dc(mode,"stop",engine+"-lab")
+    return {"id": src["id"], "version": version["id"]}
+
+
+def cross_engine(admin, refs):
+    definition = {
+        "title": "跨库销售核对", "from": str(TODAY - datetime.timedelta(days=7)), "to": YDAY,
+        "compare": True, "match": "strict", "sources": refs,
+        "metrics": [f"s{i + 1}_sales" for i in range(len(refs))],
+        "links": [{"name": "城市", "fields": ["c2"] * len(refs)}],
+    }
+    saved = admin.call("/dashboards", {"plan": definition, "rolling": True})
+    result = admin.call(f"/dashboards/{saved['id']}/analysis", {
+        "sources": refs, "generation": saved["generation"],
+        "policy": {"metric": "s1_sales", "limit": 10, "direction": "up", "horizon": 7},
+    })["insight"]
+    approx(result["main"]["current"], 423.2236)
+    approx(result["main"]["previous"], 140)
+    assert len(result["outlook"]["history"]) == 28 and len(result["outlook"]["future"]) == 7
+    assert "fetch;dur=" in admin.server_timing and "merge;dur=" in admin.server_timing
+    passed("MySQL、MariaDB、ClickHouse 跨库经营分析与历史补查", timing=admin.server_timing)
+
 
 if __name__=="__main__":
     assert not root.exists() and root.parent==ROOT/".local"
@@ -111,8 +137,8 @@ if __name__=="__main__":
         prepare()
         admin=Client(mode).login()
         member=Client(mode).login("chen")
-        for engine in images:
-            test(admin,member,engine)
+        refs = [test(admin, member, engine) for engine in images]
+        cross_engine(admin, refs)
     finally:
         if (root/".env").exists():
             assert root.name.startswith("qa-recovery-connectors-") and settings(mode)["COMPOSE_PROJECT_NAME"]==project(mode)

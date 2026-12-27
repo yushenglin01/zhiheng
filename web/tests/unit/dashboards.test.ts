@@ -10,6 +10,7 @@ import {
   compareRows,
   dashboards,
   example,
+  limitingSources,
   manual,
   normalize,
   plots,
@@ -30,6 +31,16 @@ const { route } = vi.hoisted(() => ({
 }))
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn() }) }))
 afterEach(() => vi.restoreAllMocks())
+test('the common date identifies all limiting business tables and ignores lookup dates', () => {
+  const to = '2026-12-21'
+  const tables = [
+    { name: 'A', to },
+    { name: 'B', to },
+    { name: 'C', to: '2026-12-25', lookup: true },
+  ]
+  expect(limitingSources(tables, to)).toEqual([])
+  expect(limitingSources([...tables, { name: 'D', to: '2026-12-24' }], to)).toEqual(['A', 'B'])
+})
 const cost: Metric = {
   key: 'spend',
   name: '投放消耗',

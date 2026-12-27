@@ -3,6 +3,10 @@ import { test, expect } from './fixture'
 test('语言与主题即时生效，保留未提交的角色、授权及业务文字', async ({ page }) => {
   const btn = (name: string) => page.getByRole('button', { name, exact: true })
   const html = page.locator('html')
+  const dictionaries: string[] = []
+  page.on('request', (request) => {
+    if (/\/assets\/en-[\w-]+\.js$/.test(new URL(request.url()).pathname)) dictionaries.push(request.url())
+  })
   const account = page.locator('.account-button')
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/roles')
@@ -14,8 +18,10 @@ test('语言与主题即时生效，保留未提交的角色、授权及业务�
   await btn('跟随系统').click()
   await expect(html).toHaveAttribute('data-theme', 'dark')
   await expect(html).toHaveCSS('color-scheme', 'dark')
+  expect(dictionaries).toHaveLength(0)
   await page.getByLabel('界面语言').selectOption('en')
   await expect(html).toHaveAttribute('lang', 'en')
+  expect(dictionaries).toHaveLength(1)
   await expect(page).toHaveTitle(/Roles · /)
   await expect(btn('System')).toHaveAttribute('aria-pressed', 'true')
   await page.emulateMedia({ colorScheme: 'light' })

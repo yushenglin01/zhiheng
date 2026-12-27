@@ -90,9 +90,16 @@ func finishClaim(db *gorm.DB, m monitor, fields obj) error {
 }
 func (a *App) runMonitor(ctx context.Context, m monitor, mode string) error {
 	db := a.DB.WithContext(ctx)
-	work, stop := context.WithTimeout(ctx, 3*time.Minute)
+	limit := 3 * time.Minute
+	if mode == "manual" {
+		limit = analysisTimeout
+	}
+	work, stop := context.WithTimeout(ctx, limit)
 	defer stop()
 	err := a.evaluateMonitor(work, a.DB.WithContext(work), m, mode)
+	if err != nil && work.Err() != nil {
+		err = work.Err()
+	}
 	if err == nil || ctx.Err() != nil {
 		return err
 	}
@@ -149,18 +156,22 @@ func (a *App) evaluateMonitor(ctx context.Context, db *gorm.DB, m monitor, mode 
 	}
 	check := monitorCheck{MonitorID: m.ID, Fingerprint: key, Sources: core.JSON(v.Plan.Sources), FromDay: i.From, ToDay: i.To, Status: i.Status, Signals: strings.Join(signals, ","), Mode: mode}
 	if i.Triggered() && assignee != nil && m.TaskID == nil {
-		// The narrower scope must trigger independently, not just have access to
-		// the metric. Otherwise even a generic task could disclose another team's alert.
-		target := v
-		target.User = *assignee
-		local, err := a.inspectPlan(ctx, db, target, req.Policy)
-		if err != nil {
-			return err
-		}
-		if local.Insight.Triggered() {
-			check.Dispatch = "create"
+		if v.holdDispatch(time.Now()) {
+			check.Dispatch = "delayed"
 		} else {
-			check.Dispatch = "outside"
+			// The narrower scope must trigger independently, not just have access to
+			// the metric. Otherwise even a generic task could disclose another team's alert.
+			target := v
+			target.User = *assignee
+			local, err := a.inspectPlan(ctx, db, target, req.Policy)
+			if err != nil {
+				return err
+			}
+			if local.Insight.Triggered() {
+				check.Dispatch = "create"
+			} else {
+				check.Dispatch = "outside"
+			}
 		}
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
@@ -201,6 +212,9 @@ func (a *App) evaluateMonitor(ctx context.Context, db *gorm.DB, m monitor, mode 
 			}
 			if m.TaskID != nil {
 				check.TaskID, check.Dispatch = m.TaskID, "linked"
+			} else if check.Dispatch == "create" && v.holdDispatch(now) {
+				// A long calculation can cross a threshold.
+				check.Dispatch = "delayed"
 			} else if check.Dispatch == "create" {
 				// A change to a rule must not duplicate an outstanding assignment.
 				var open store.Task

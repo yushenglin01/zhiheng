@@ -21,7 +21,7 @@ import { useWorkspace } from '../../src/stores/workspace'
 import type { Metric } from '../../src/types'
 import MonitorRule from '../../src/components/MonitorRule.vue'
 import GroupCheck from '../../src/components/GroupCheck.vue'
-import { language } from '../../src/appearance'
+import { language, setLanguage } from '../../src/appearance'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -41,14 +41,14 @@ const rule: Monitor = {
   marker: 'one',
   lastStatus: 'alert',
 }
-test('ratio changes use points while monetary movements use an amount and relative percentage', () => {
+test('ratio changes use points while monetary movements use an amount and relative percentage', async () => {
   expect(amount(null, '%')).toBe('—')
   expect(amount(0, '%')).toBe('0%')
   expect(amount(-25, deltaUnit({ unit: '%' }), true)).toBe('−25 个百分点')
   expect(amount(10, deltaUnit({ unit: '元' }), true)).toBe('+10元')
   expect(changeUnit({ unit: '元' })).toBe('%')
   expect(policyLabel({ ...defaults('calc1'), target: 0 }, { unit: '%' })).toContain('日目标 0%')
-  language.value = 'en'
+  await setLanguage('en', false)
   expect(policyLabel(defaults('m'), { unit: '%' })).toContain('percentage points')
 })
 test('metric selection respects the link first and uses saved policy otherwise', () => {
@@ -177,5 +177,36 @@ test('ignore a late digest after a release change, clear on pause and never requ
   expect(w.text()).not.toContain('最新数据')
   expect(read).toHaveBeenCalledTimes(2)
   expect(model).not.toHaveBeenCalled()
+  w.unmount()
+})
+
+test('data cutoff is visible outside history and separate from the latest check', () => {
+  setActivePinia(createPinia())
+  const w = mount(MonitorRule, {
+    props: {
+      rule: {
+        ...rule,
+        dataTo: '2026-12-21',
+        lastRunAt: '2026-12-25T09:00:00Z',
+        delays: [{ name: '销售', to: '2026-12-21', hours: 89, blocked: true }],
+        lastCheck: {
+          id: 3,
+          mode: 'worker',
+          from: '2026-12-15',
+          to: '2026-12-20',
+          status: 'alert',
+          signals: [],
+          dispatch: 'delayed',
+          recovered: false,
+          createdAt: '2026-12-24T09:00:00Z',
+        },
+      },
+    },
+  })
+  expect(w.get('.info').text()).toContain('数据截至 2026-12-20')
+  expect(w.get('.info').text()).toContain('当前看板截至 2026-12-21')
+  expect(w.text()).toContain('销售 截至 2026-12-21')
+  expect(w.text()).toContain('暂停新派单')
+  expect(w.text()).toContain('本次因数据延迟未派单')
   w.unmount()
 })

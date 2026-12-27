@@ -58,6 +58,8 @@ type checkCard struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 type monitorCard struct {
+	DataTo         string            `json:"dataTo,omitempty"`
+	Delays         []sourceDelay     `json:"delays,omitempty"`
 	ID             int64             `json:"id"`
 	DashboardID    int64             `json:"dashboardId"`
 	Version        int64             `json:"version"`
@@ -209,6 +211,10 @@ func (a *App) monitors(r *request) (any, error) {
 			continue
 		}
 		c.Invalid = false
+		c.DataTo = p.To
+		if rows[m.DashboardID].Rolling {
+			c.Delays = sourceDelays(ss, time.Now())
+		}
 		c.Title, c.Name, c.Policy = p.Title, metric.Name, &req.Policy
 		c.Schedule, c.AssigneeID = m.Schedule, m.AssigneeID
 		c.LastRunAt, c.LastError, c.LastStatus = m.LastRunAt, m.LastError, m.LastStatus
@@ -337,8 +343,19 @@ func lockAnalysis(tx *gorm.DB, v analysisView, id, generation int64, assignee *c
 		ids = append(ids, s.ID)
 	}
 	var sources []store.Source
-	if err := tx.Clauses(share).Select("id").Where("id IN ?", ids).Order("id").Find(&sources).Error; err != nil {
+	if err := tx.Clauses(share).Select("id,warn_hours,stop_hours").Where("id IN ?", ids).Order("id").Find(&sources).Error; err != nil {
 		return err
+	}
+	// Configuration can change without a new publication. Fence the decision
+	// to dispatch under the same source locks as version checks.
+	if v.Rolling && assignee != nil {
+		for _, src := range v.Sources {
+			if !slices.ContainsFunc(sources, func(s store.Source) bool {
+				return s.ID == src.ID && s.WarnHours == src.WarnHours && s.StopHours == src.StopHours
+			}) {
+				return core.Conflict
+			}
+		}
 	}
 	return freshAnalysis(tx, v, id, generation)
 }

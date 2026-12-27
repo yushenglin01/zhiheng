@@ -74,6 +74,7 @@ class Client:
         )
         resp = h.getresponse()
         self.last_status = resp.status
+        self.server_timing = resp.getheader('Server-Timing', '')
         body = resp.read()
         h.close()
         if hasattr(h, "finish"):

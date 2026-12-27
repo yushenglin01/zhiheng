@@ -12,10 +12,11 @@ import './style.css'
 
 import './styles/system.css'
 import './styles/appearance.css'
-import { applyAppearance } from './appearance'
+import { applyAppearance, languageReady } from './appearance'
 applyAppearance()
 const pinia = createPinia()
 async function mountPage() {
+  await languageReady
   if (location.pathname.startsWith(widgetPath)) {
     const { default: Widget } = await import('./views/portal/Widget.vue')
     createApp(Widget).mount('#app')

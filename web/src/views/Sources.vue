@@ -19,9 +19,11 @@ const connections = ref(false),
   busy = ref(false),
   error = ref(''),
   selected = ref<Source>(),
-  action = ref<'refresh' | 'schedule'>('refresh'),
+  action = ref<'refresh' | 'schedule' | 'freshness'>('refresh'),
   csv = ref(''),
-  minutes = ref(0)
+  minutes = ref(0),
+  warnHours = ref(0),
+  stopHours = ref(0)
 function configure(id: number) {
   void router.push({ path: '/metrics', query: { id } })
 }
@@ -35,12 +37,14 @@ async function created(id: number) {
     notifyError(e)
   }
 }
-function edit(s: Source, next: 'refresh' | 'schedule') {
+function edit(s: Source, next: 'refresh' | 'schedule' | 'freshness') {
   selected.value = s
   action.value = next
   error.value = ''
   csv.value = ''
   minutes.value = s.refreshMinutes
+  warnHours.value = s.warnHours ?? 0
+  stopHours.value = s.stopHours ?? 0
 }
 async function pick(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
@@ -63,19 +67,29 @@ async function update() {
   error.value = ''
   try {
     const sched = action.value === 'schedule'
+    const timing = action.value === 'freshness'
     await api(
       '/sources/' + s.id + '/' + action.value,
-      { revision: s.revision, ...(sched ? { minutes: minutes.value } : { csv: csv.value }) },
-      sched ? 'PUT' : 'POST',
+      {
+        revision: s.revision,
+        ...(sched
+          ? { minutes: minutes.value }
+          : timing
+            ? { freshness: { warnHours: warnHours.value, stopHours: stopHours.value } }
+            : { csv: csv.value }),
+      },
+      sched || timing ? 'PUT' : 'POST',
     )
     selected.value = undefined
     csv.value = ''
     success(
-      sched
-        ? ui('已更新周期')
-        : s.currentId
-          ? ui('刷新已提交，发布成功后切换数据')
-          : ui('已更新未发布的快照'),
+      timing
+        ? ui('已保存时效设置')
+        : sched
+          ? ui('已更新周期')
+          : s.currentId
+            ? ui('刷新已提交，发布成功后切换数据')
+            : ui('已更新未发布的快照'),
     )
     await ws.loadSources()
   } catch (e) {
@@ -174,6 +188,10 @@ async function update() {
                   {{ ui('{0} 至 {1}', s.from, s.to) }}
                   <br />
                   <small>{{ ui('采集于 {0}', dateTime(s.asOf)) }}</small>
+                  <template v-if="s.lastReadAt">
+                    <br />
+                    <small>{{ ui('最近读取成功 {0}', dateTime(s.lastReadAt)) }}</small>
+                  </template>
                 </template>
                 <span v-else>—</span>
               </td>
@@ -191,6 +209,17 @@ async function update() {
                   @click="edit(s, 'schedule')"
                 >
                   {{ ui('设置周期') }}
+                </button>
+                <button
+                  v-if="
+                    s.currentId &&
+                    (s.permissions?.includes('data:source:schedule') ?? ws.can('data:source:schedule'))
+                  "
+                  class="link"
+                  :disabled="isBusy(s.latest?.phase)"
+                  @click="edit(s, 'freshness')"
+                >
+                  {{ ui('数据时效') }}
                 </button>
               </td>
               <td>
@@ -246,12 +275,32 @@ async function update() {
     <SourceEditor v-if="show" @close="show = false" @created="created" />
     <Modal
       v-if="selected"
-      :title="action === 'schedule' ? ui('设置刷新周期') : ui('刷新数据')"
+      :title="
+        action === 'freshness' ? ui('数据时效') : action === 'schedule' ? ui('设置刷新周期') : ui('刷新数据')
+      "
       @close="!busy && (selected = undefined)"
     >
       <form id="source-update" class="stack" @submit.prevent="update">
         <h3 class="break">{{ selected.name }}</h3>
-        <template v-if="action === 'schedule'">
+        <template v-if="action === 'freshness'">
+          <p class="text-muted">
+            {{
+              ui(
+                '从最新业务日结束时（北京时间次日零点）开始计时。仅用于滚动看板的业务表，不影响固定区间和已有任务。',
+              )
+            }}
+          </p>
+          <label>
+            {{ ui('延迟提醒（小时）') }}
+            <input v-model.number="warnHours" type="number" min="0" max="8760" required />
+          </label>
+          <label>
+            {{ ui('暂停新派单（小时）') }}
+            <input v-model.number="stopHours" type="number" min="0" max="8760" required />
+          </label>
+          <small>{{ ui('填 0 关闭相应功能。开启暂停派单时，须先设置提醒，暂停时间不能早于提醒。') }}</small>
+        </template>
+        <template v-else-if="action === 'schedule'">
           <label>
             {{ ui('间隔分钟数') }}
             <input v-model.number="minutes" type="number" min="0" max="10080" required />
@@ -271,8 +320,18 @@ async function update() {
       <template #footer>
         <div v-if="error" class="alert bad" role="alert">{{ error }}</div>
         <button :disabled="busy" @click="selected = undefined">{{ ui('取消') }}</button>
-        <button class="primary" form="source-update" :disabled="busy || (selected.kind === 'csv' && !csv)">
-          {{ action === 'schedule' ? ui('保存周期') : ui('确认刷新') }}
+        <button
+          class="primary"
+          form="source-update"
+          :disabled="busy || (action === 'refresh' && selected.kind === 'csv' && !csv)"
+        >
+          {{
+            action === 'freshness'
+              ? ui('保存时效设置')
+              : action === 'schedule'
+                ? ui('保存周期')
+                : ui('确认刷新')
+          }}
         </button>
       </template>
     </Modal>

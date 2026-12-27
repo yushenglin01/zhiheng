@@ -322,7 +322,12 @@ func (a *App) autoRefresh(ctx context.Context) error {
 		if e != nil {
 			return e
 		}
+		now := time.Now()
+		current.LastReadAt = &now
 		if ref.ID == current.SnapshotID {
+			if err := tx.Model(&current).UpdateColumn("last_read_at", now).Error; err != nil {
+				return err
+			}
 			return store.Audit(tx, u.Actor, "source.auto", s.Name+" · 数据无变化", "success", "worker")
 		}
 		_, e = enqueue(tx, &current, u.Actor, active.Spec, ref.ID, "refresh")

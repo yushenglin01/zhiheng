@@ -18,6 +18,7 @@ import (
 )
 
 type dashboardData struct {
+	Delays     []sourceDelay              `json:"delays,omitempty"`
 	Plan       analytics.Plan             `json:"plan"`
 	Sources    []analytics.Source         `json:"sources"`
 	Dimensions []core.Dimension           `json:"dimensions"`
@@ -49,6 +50,7 @@ func dashboardIdentity(actor core.Actor, action string, multi bool) (core.Actor,
 // source connection, the draft nor the snapshot payload is needed here.
 type dashboardRelease struct {
 	Requested, SourceID, CurrentID     int64
+	WarnHours, StopHours               int
 	Name, Kind, Spec, StartDay, EndDay string
 	AsOf                               time.Time
 	Compatible                         bool
@@ -66,7 +68,7 @@ func readDashboardCatalog(db *gorm.DB, refs []analytics.Ref) (dashboardCatalog, 
 	}
 	var releases []dashboardRelease
 	err := db.Table("releases requested").
-		Select("requested.id AS requested, s.id AS source_id, s.current_id, s.name, s.kind, v.spec, v.start_day, v.end_day, b.created_at AS as_of, (v.spec = requested.spec) AS compatible").
+		Select("requested.id AS requested, s.id AS source_id, s.current_id, s.name, s.kind, s.warn_hours, s.stop_hours, v.spec, v.start_day, v.end_day, b.created_at AS as_of, (v.spec = requested.spec) AS compatible").
 		Joins("JOIN sources s ON s.id=requested.source_id JOIN releases v ON v.id=s.current_id AND v.source_id=s.id").
 		Joins("JOIN snapshots b ON b.id=v.snapshot_id AND b.source_id=s.id").
 		Where("s.id IN ? AND requested.id IN ? AND requested.phase='ready' AND v.phase='ready'", ids, versions).Scan(&releases).Error
@@ -121,7 +123,7 @@ func (catalog dashboardCatalog) resolve(u core.Actor, refs []analytics.Ref, reba
 			}
 		}
 		ref.Version = meta.CurrentID
-		sources = append(sources, analytics.Source{Ref: ref, Name: meta.Name, Kind: meta.Kind, From: meta.StartDay, To: meta.EndDay, AsOf: meta.AsOf, Spec: visible})
+		sources = append(sources, analytics.Source{Ref: ref, Name: meta.Name, Kind: meta.Kind, From: meta.StartDay, To: meta.EndDay, AsOf: meta.AsOf, WarnHours: meta.WarnHours, StopHours: meta.StopHours, Spec: visible})
 		versions = append(versions, raw)
 	}
 	return sources, versions, nil
@@ -310,6 +312,12 @@ func (a *App) evaluateDashboard(r *request, u core.Actor, p analytics.Plan) (das
 }
 
 func (a *App) evaluatePlan(parent context.Context, db *gorm.DB, principal, u core.Actor, p analytics.Plan) (dashboardData, error) {
+	return a.evaluateViews(parent, db, principal, u, p, false, &analysisTiming{})
+}
+
+// historyOnly changes the requested presentation after the complete plan has
+// been validated and authorized. Keep all links, even hidden keys, in Grain.
+func (a *App) evaluateViews(parent context.Context, db *gorm.DB, principal, u core.Actor, p analytics.Plan, historyOnly bool, timing *analysisTiming) (dashboardData, error) {
 	var out dashboardData
 	if len(core.JSON(p)) > 128<<10 {
 		return out, core.Bad("看板定义过大，请减少编码映射")
@@ -317,12 +325,16 @@ func (a *App) evaluatePlan(parent context.Context, db *gorm.DB, principal, u cor
 	if !a.limiter.Take("dashboard.run:"+u.Login, 36, time.Minute) {
 		return out, core.Fail(429, "看板查询过于频繁，请稍后重试")
 	}
-	if err := a.acquire(parent); err != nil {
-		return out, err
+	queued := time.Now()
+	admissionErr := a.acquire(parent)
+	timing.queue += time.Since(queued)
+	if admissionErr != nil {
+		return out, admissionErr
 	}
 	defer a.releaseSlot()
 	ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 	defer cancel()
+	db = db.WithContext(ctx)
 	ss, vs, e := dashboardSources(db, u, p.Sources)
 	if e != nil {
 		return out, e
@@ -352,6 +364,9 @@ func (a *App) evaluatePlan(parent context.Context, db *gorm.DB, principal, u cor
 		}
 		detailed = detailed && principal.MayManage(s.ID, "data:source:preview") && principal.MayManage(s.ID, "data:metric:security")
 	}
+	if historyOnly {
+		b.Groups = b.Groups[:1] // Bind always puts day first.
+	}
 	out.Result.Layout = &agent.ReportLayout{Compare: p.Compare, More: b.Groups[1:]}
 	periods := []analytics.Plan{p}
 	if p.Compare {
@@ -363,9 +378,14 @@ func (a *App) evaluatePlan(parent context.Context, db *gorm.DB, principal, u cor
 	}
 	reusable := map[int]analytics.Table{}
 	for k, period := range periods {
-		bound, err := analytics.Bind(period, ss)
-		if err != nil {
-			return out, err
+		bound := b
+		var err error
+		if k > 0 {
+			bound, err = analytics.Bind(period, ss)
+			if err != nil {
+				return out, err
+			}
+			bound.Groups = b.Groups
 		}
 		tables := make([]analytics.Table, len(ss))
 		for j, v := range vs {
@@ -373,7 +393,9 @@ func (a *App) evaluatePlan(parent context.Context, db *gorm.DB, principal, u cor
 				tables[j] = table
 				continue
 			}
+			started := time.Now()
 			tables[j], err = a.dashboardTable(ctx, bound, j, v, actors[j])
+			timing.fetch += time.Since(started)
 			if err != nil {
 				return out, err
 			}
@@ -382,12 +404,14 @@ func (a *App) evaluatePlan(parent context.Context, db *gorm.DB, principal, u cor
 			}
 		}
 		var result analytics.Result
+		started := time.Now()
 		if len(ss) > 1 {
 			result, err = bound.Merge(tables, detailed)
 			out.Checks = append(out.Checks, result.Proof)
 		} else {
 			result, err = bound.Single(tables[0])
 		}
+		timing.merge += time.Since(started)
 		if err != nil {
 			return out, err
 		}
@@ -406,6 +430,9 @@ func (a *App) evaluatePlan(parent context.Context, db *gorm.DB, principal, u cor
 			} else {
 				out.Result.Extra = append(out.Result.Extra, res)
 			}
+			if historyOnly {
+				continue
+			}
 			for _, m := range b.Output {
 				natural := analytics.Chart{Group: g, Metric: m.Key, Kind: "auto"}
 				out.Choices = append(out.Choices, analytics.Recommend(g, b.Output, res.Rows, result.Total, []analytics.Chart{natural}))
@@ -423,6 +450,10 @@ func (a *App) evaluatePlan(parent context.Context, db *gorm.DB, principal, u cor
 			}
 		}
 	}
+	if historyOnly {
+		return out, freshDashboard(db, u, ss)
+	}
+	out.Delays = sourceDelays(ss, time.Now())
 	out.Result.Changes = reportChanges(out.Result)
 	out.Result.Insights = reportInsights(out.Result, b.Dimensions...)
 	return out, freshDashboard(db, u, ss)

@@ -1,12 +1,11 @@
 import { toDisplayString } from 'vue'
-import { language } from './appearance'
-import { english } from './locale/en'
+import { language, english } from './appearance'
 
 // Translate only product-owned messages at their display site. Values are
 // interpolated after lookup and are never used as translation keys.
 export function ui(key: string | null | undefined, ...values: unknown[]): string {
   if (!key) return ''
-  const pattern = language.value === 'en' && Object.hasOwn(english, key) ? english[key] : key
+  const pattern = language.value === 'en' && english && Object.hasOwn(english, key) ? english[key] : key
   return values.length
     ? pattern.replace(/\{(\d+)\}/g, (token, n) => (+n < values.length ? toDisplayString(values[+n]) : token))
     : pattern

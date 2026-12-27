@@ -26,13 +26,14 @@ func (a *App) sources(r *request) (any, error) {
 	// One snapshot of the active catalog, regardless of source count. Leave
 	// connection settings, unpublished drafts and data payloads out of the query.
 	var list []struct {
-		ID, Revision, CurrentID            int64
-		Name, Kind, Spec, StartDay, EndDay string
-		UpdatedAt, AsOf                    time.Time
-		RowCount, RefreshMinutes           int
+		ID, Revision, CurrentID                        int64
+		Name, Kind, Spec, StartDay, EndDay             string
+		UpdatedAt, AsOf                                time.Time
+		RowCount, RefreshMinutes, WarnHours, StopHours int
+		LastReadAt                                     *time.Time
 	}
 	q := r.DB.Table("sources s").
-		Select("s.id,s.revision,s.current_id,s.name,s.kind,s.updated_at,s.refresh_minutes,r.spec,r.start_day,r.end_day,b.created_at AS as_of,b.row_count").
+		Select("s.id,s.revision,s.current_id,s.name,s.kind,s.updated_at,s.refresh_minutes,s.warn_hours,s.stop_hours,s.last_read_at,r.spec,r.start_day,r.end_day,b.created_at AS as_of,b.row_count").
 		Joins("LEFT JOIN releases r ON r.id=s.current_id LEFT JOIN snapshots b ON b.id=r.snapshot_id").Order("s.id")
 	manage := r.Actor.Can("data:source:view") || r.Actor.Can("data:metric:view")
 	if !manage {
@@ -78,6 +79,7 @@ func (a *App) sources(r *request) (any, error) {
 			}
 			row["spec"], row["from"], row["to"], row["asOf"] = spec, s.StartDay, s.EndDay, s.AsOf
 			if editable {
+				row["warnHours"], row["stopHours"], row["lastReadAt"] = s.WarnHours, s.StopHours, s.LastReadAt
 				row["rowCount"] = s.RowCount
 			}
 		}
@@ -142,7 +144,8 @@ func snapshot(tx *gorm.DB, id int64, snap data.Snapshot) (store.Snapshot, error)
 	return x, tx.Create(&x).Error
 }
 func createSource(tx *gorm.DB, p data.Input, snap data.Snapshot, by core.Actor) (store.Source, error) {
-	src := store.Source{Name: p.Name, Kind: p.Kind, Connection: p.Config(), Columns: core.JSON(snap.Columns), Draft: "{}", Revision: 1, CreatedBy: by.ID}
+	now := time.Now()
+	src := store.Source{LastReadAt: &now, Name: p.Name, Kind: p.Kind, Connection: p.Config(), Columns: core.JSON(snap.Columns), Draft: "{}", Revision: 1, CreatedBy: by.ID}
 	if e := tx.Create(&src).Error; e != nil {
 		return src, e
 	}
@@ -213,11 +216,12 @@ func (a *App) release(r *request) (any, error) {
 }
 
 type editSource struct {
-	Revision  int64      `json:"revision"`
-	Spec      *core.Spec `json:"spec"`
-	CSV       string     `json:"csv"`
-	ReleaseID int64      `json:"releaseId"`
-	Minutes   int        `json:"minutes"`
+	Revision  int64             `json:"revision"`
+	Spec      *core.Spec        `json:"spec"`
+	CSV       string            `json:"csv"`
+	ReleaseID int64             `json:"releaseId"`
+	Minutes   int               `json:"minutes"`
+	Freshness *sourceThresholds `json:"freshness"`
 }
 
 func getSource(tx *gorm.DB, id, version int64) (store.Source, error) {
@@ -237,11 +241,12 @@ func getSource(tx *gorm.DB, id, version int64) (store.Source, error) {
 	}
 	return s, nil
 }
-func (a *App) draft(r *request) (any, error)    { return a.editSource(r, "draft") }
-func (a *App) publish(r *request) (any, error)  { return a.editSource(r, "publish") }
-func (a *App) refresh(r *request) (any, error)  { return a.editSource(r, "refresh") }
-func (a *App) rollback(r *request) (any, error) { return a.editSource(r, "rollback") }
-func (a *App) schedule(r *request) (any, error) { return a.editSource(r, "schedule") }
+func (a *App) draft(r *request) (any, error)        { return a.editSource(r, "draft") }
+func (a *App) publish(r *request) (any, error)      { return a.editSource(r, "publish") }
+func (a *App) refresh(r *request) (any, error)      { return a.editSource(r, "refresh") }
+func (a *App) rollback(r *request) (any, error)     { return a.editSource(r, "rollback") }
+func (a *App) setFreshness(r *request) (any, error) { return a.editSource(r, "freshness") }
+func (a *App) schedule(r *request) (any, error)     { return a.editSource(r, "schedule") }
 
 func enqueue(tx *gorm.DB, s *store.Source, who core.Actor, spec string, snapshotID int64, kind string) (store.Release, error) {
 	rel := store.Release{SourceID: s.ID, SnapshotID: snapshotID, PreviousID: s.CurrentID, Spec: spec, Phase: "pending", Kind: kind, ActorID: who.ID, ActorRevision: who.Revision}
@@ -294,6 +299,11 @@ func (a *App) editSource(r *request, kind string) (any, error) {
 		spec := s.Draft
 		sid := s.SnapshotID
 		switch kind {
+		case "freshness":
+			if s.CurrentID == 0 || p.Freshness == nil || !p.Freshness.valid() {
+				return core.Bad("请核对时效阈值，暂停派单时间不能早于提醒时间")
+			}
+			s.WarnHours, s.StopHours = p.Freshness.WarnHours, p.Freshness.StopHours
 		case "schedule":
 			if s.Kind == "csv" || s.CurrentID == 0 || p.Minutes < 0 || p.Minutes > 10080 || p.Minutes > 0 && p.Minutes < 15 {
 				return core.Bad("仅已发布的数据库数据源支持 15 至 10080 分钟的刷新周期，0 为停用")
@@ -329,6 +339,8 @@ func (a *App) editSource(r *request, kind string) (any, error) {
 			if err != nil {
 				return err
 			}
+			now := time.Now()
+			s.LastReadAt = &now
 			sid = sn.ID
 			if s.CurrentID == 0 {
 				s.SnapshotID = sid
@@ -357,7 +369,7 @@ func (a *App) editSource(r *request, kind string) (any, error) {
 			}
 			s.Draft = spec
 		}
-		if kind == "draft" || kind == "schedule" || kind == "replace" {
+		if kind == "draft" || kind == "schedule" || kind == "freshness" || kind == "replace" {
 			s.Revision++
 			if err := tx.Save(&s).Error; err != nil {
 				return err

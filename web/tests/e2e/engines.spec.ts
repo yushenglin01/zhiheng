@@ -20,3 +20,28 @@ test('为不同数据库隔离连接，SQL 输入只接受表和字段', async (
   await btn('CSV 文件').click()
   await expect(dlg.getByText('选择 CSV 文件')).toBeVisible()
 })
+
+test('滚动看板的时效提醒和暂停派单可分别保存及停用', async ({ page }) => {
+  await page.goto('/sources')
+  const row = page.getByRole('row').filter({ has: page.getByText('游戏投放明细', { exact: true }) })
+  const open = row.getByRole('button', { name: '数据时效' })
+  const dialog = page.getByRole('dialog')
+  const warn = dialog.getByLabel('延迟提醒（小时）')
+  const stop = dialog.getByLabel('暂停新派单（小时）')
+  const save = async (a: string, b: string) => {
+    await warn.fill(a)
+    await stop.fill(b)
+    await dialog.getByRole('button', { name: '保存时效设置' }).click()
+    await expect(dialog).toBeHidden()
+    await page.reload()
+    await open.click()
+    await expect(warn).toHaveValue(a)
+    await expect(stop).toHaveValue(b)
+  }
+  await open.click()
+  await expect(warn).toHaveValue('0')
+  await expect(stop).toHaveValue('0')
+  await save('8', '24')
+  await save('8', '0')
+  await save('0', '0')
+})

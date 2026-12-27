@@ -68,6 +68,9 @@ type Source struct {
 	Revision       int64      `json:"revision"`
 	CurrentID      int64      `json:"currentId"`
 	SnapshotID     int64      `json:"-"`
+	LastReadAt     *time.Time `json:"lastReadAt,omitempty"`
+	WarnHours      int        `json:"warnHours"`
+	StopHours      int        `json:"stopHours"`
 	RefreshMinutes int        `json:"refreshMinutes"`
 	RefreshDue     *time.Time `json:"refreshDue"`
 	CreatedBy      int64      `json:"-"`

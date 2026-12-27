@@ -1,6 +1,6 @@
 import { api, saveDownload } from './api'
 import type { Selection } from './bi'
-import type { Entry, SourceRef } from './dashboards'
+import type { Entry, SourceRef, SourceDelay } from './dashboards'
 import { ui, uiLabels } from './i18n'
 import type { Metric, Task } from './types'
 
@@ -116,12 +116,14 @@ export interface Run {
   mode: 'manual' | 'worker'
   signals: string[]
   recovered: boolean
-  dispatch?: 'created' | 'linked' | 'outside'
+  dispatch?: 'created' | 'linked' | 'outside' | 'delayed'
   taskId?: number
   stage?: Task['stage']
   createdAt: string
 }
 export interface Monitor {
+  delays?: SourceDelay[]
+  dataTo?: string
   id: number
   dashboardId: number
   version: number
